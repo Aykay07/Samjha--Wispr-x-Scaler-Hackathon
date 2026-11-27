@@ -42,7 +42,7 @@ The strong party pays because it protects them; the borrower is protected as a s
 
 ---
 
-## How it's built
+## How it's built- The main architecture
 
 ```mermaid
 flowchart LR
