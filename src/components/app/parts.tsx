@@ -113,7 +113,7 @@ export function Transcript() {
       {v.listening && v.interim ? (
         <div className="rounded-full bg-rose/25 px-3 py-1 text-center text-[15px] text-forest">“{v.interim}”</div>
       ) : s.micDenied ? (
-        <div className="text-center text-[12px] text-forest/60">Microphone blocked: allow it in the browser, or tap the pictures</div>
+        <div className="text-center text-[12px] text-forest/60">{typeof window !== "undefined" && !window.isSecureContext ? "Voice needs https:// or localhost (not a plain http:// IP address). Use the pictures or type for now." : "Microphone blocked: allow it in the browser, or tap the pictures"}</div>
       ) : null}
     </div>
   )

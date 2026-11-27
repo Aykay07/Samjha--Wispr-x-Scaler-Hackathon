@@ -91,6 +91,8 @@ class Flow {
   private askedAt = 0
   private downAt = 0
   private listening = false
+  private pointerHeld = false
+  private micSeq = 0
   private tapTimer = 0
   private pending: { via: Via; clip: string | null } = { via: "voice", clip: null }
   private roundStart: Partial<Record<FactId, number>> = {}
@@ -359,6 +361,7 @@ class Flow {
 
   async micDown() {
     if (this.listening) {
+      // already listening (a tap earlier): this press means "I'm done"
       stopListening()
       return
     }
@@ -368,24 +371,35 @@ class Flow {
     }
     hush()
     this.scene++ // anything still waiting on speech is now stale
+    clearTimeout(this.tapTimer)
+    const my = ++this.micSeq
     this.listening = true
+    this.pointerHeld = true
     this.downAt = performance.now()
     const rec = this.s.recordAudio && mic.stream !== null
     if (rec) {
       mic.startMeter()
       mic.startClip()
     }
-    const heard = await listen(this.s.lang)
+    // while the finger is down, keep listening through pauses
+    const heard = await listen(this.s.lang, () => this.pointerHeld)
     clearTimeout(this.tapTimer)
+    if (my === this.micSeq) {
+      this.listening = false // free the button straight away, before the clip is finalised
+      this.pointerHeld = false
+    }
     const clip = rec ? await mic.stopClip() : null
     if (rec) mic.stopMeter()
-    this.listening = false
+    // a newer press (or a restart) took over, or this session was cancelled: say nothing
+    if (my !== this.micSeq || heard.error === "aborted") return
     this.onHeard(heard, "voice", clip)
   }
 
   micUp() {
+    this.pointerHeld = false
     if (!this.listening) return
     const held = performance.now() - this.downAt
+    clearTimeout(this.tapTimer)
     if (held > 380) stopListening()
     else this.tapTimer = window.setTimeout(() => stopListening(), 8000) // a tap: listen until she pauses
   }

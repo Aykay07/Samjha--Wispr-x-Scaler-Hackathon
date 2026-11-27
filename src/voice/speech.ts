@@ -153,6 +153,7 @@ export function setCaption(caption: string) {
 
 // ---------------- listening ----------------
 
+type Alt = { transcript: string; confidence: number }
 type SR = {
   lang: string
   interimResults: boolean
@@ -161,9 +162,11 @@ type SR = {
   start(): void
   stop(): void
   abort(): void
-  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string; confidence: number }> & { isFinal: boolean }> }) => void) | null
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<Alt> & { isFinal: boolean }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
+  onstart: (() => void) | null
+  onaudiostart: (() => void) | null
   onspeechstart: (() => void) | null
 }
 type SRCtor = new () => SR
@@ -174,59 +177,179 @@ export const canListen = () => SRClass !== null
 
 export type Heard = { alts: string[]; confidence: number; error?: string }
 
-let active: { rec: SR; finish: () => void } | null = null
+const STOP_TAIL_MS = 320 // keep the mic open briefly after release so the last word isn't clipped
+const STOP_WATCHDOG_MS = 4000 // if the recogniser never reports back after stop(), give up cleanly
+const FATAL = new Set(["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported", "bad-grammar"])
+
+let session = 0
+let active: { stop: () => void; abort: () => void } | null = null
 let pulse = 0
 
-/** Start listening. Resolves once the recogniser ends (after stopListening(), a pause, or an error). */
-export function listen(lang: Lang): Promise<Heard> {
-  if (!SRClass) return Promise.resolve({ alts: [], confidence: 0, error: "unsupported" })
-  active?.rec.abort()
-  const rec = new SRClass()
-  rec.lang = PACKS[lang].bcp
-  rec.interimResults = true
-  rec.continuous = false
-  rec.maxAlternatives = 4
+/**
+ * Start listening. Resolves once the recogniser has really finished (after stopListening(), a pause, or an error).
+ * `keepGoing` is asked whenever the browser ends a segment on its own (Chrome does that at every pause):
+ * while it returns true (finger still on the button) a fresh segment starts and the words are joined.
+ */
+export function listen(lang: Lang, keepGoing: () => boolean = () => false): Promise<Heard> {
+  const Ctor = SRClass
+  if (!Ctor) return Promise.resolve({ alts: [], confidence: 0, error: "unsupported" })
+  active?.abort()
+  const token = ++session
 
-  let finals: Array<{ transcript: string; confidence: number }[]> = []
+  const banked: Alt[][] = []
+  let finals: Alt[][] = []
   let interim = ""
   let error: string | undefined
+  let stopWanted = false
+  let ended = false
+  let started = false
+  let startedAt = 0
+  let restarts = 0
+  let rec: SR | null = null
+  let tail = 0
+  let watchdog = 0
 
   return new Promise((resolve) => {
-    const finish = () => {
-      if (active?.rec === rec) active = null
-      set({ listening: false })
-      stopFakeMeter()
-      const top = finals.map((alts) => alts[0]?.transcript ?? "").join(" ").trim()
+    const mine = () => token === session
+
+    const finish = (aborted = false) => {
+      if (ended) return
+      ended = true
+      clearTimeout(tail)
+      clearTimeout(watchdog)
+      if (mine()) {
+        active = null
+        set({ listening: false })
+        stopFakeMeter()
+      }
+      const all = [...banked, ...finals]
+      const top = all.map((a) => a[0]?.transcript ?? "").join(" ").trim()
       const alts: string[] = []
       if (top) alts.push(top)
-      if (finals.length === 1) for (const a of finals[0].slice(1)) if (a.transcript.trim()) alts.push(a.transcript.trim())
+      if (all.length === 1) for (const a of all[0].slice(1)) if (a.transcript.trim()) alts.push(a.transcript.trim())
       if (!alts.length && interim.trim()) alts.push(interim.trim()) // some phones only ever send interim text
-      const confidence = finals.length ? Math.min(...finals.map((f) => f[0]?.confidence ?? 0)) : 0
-      resolve({ alts, confidence, error: alts.length ? undefined : error ?? "no-speech" })
+      const confidence = all.length ? Math.min(...all.map((f) => f[0]?.confidence ?? 0)) : 0
+      resolve({ alts, confidence, error: alts.length ? undefined : aborted ? "aborted" : error ?? "no-speech" })
     }
-    rec.onresult = (e) => {
-      const fin: typeof finals = []
-      let live = ""
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i]
-        const list = Array.from({ length: res.length }, (_, k) => res[k])
-        if (res.isFinal) fin.push(list)
-        else live += list[0]?.transcript ?? ""
+
+    const scheduleStop = () => {
+      clearTimeout(tail)
+      tail = window.setTimeout(() => {
+        try {
+          rec?.stop()
+        } catch {
+          /* already stopped */
+        }
+        clearTimeout(watchdog)
+        watchdog = window.setTimeout(() => {
+          try {
+            rec?.abort()
+          } catch {
+            /* already stopped */
+          }
+          finish()
+        }, STOP_WATCHDOG_MS)
+      }, STOP_TAIL_MS)
+    }
+
+    const requestStop = () => {
+      if (ended) return
+      stopWanted = true
+      if (started) scheduleStop()
+      else {
+        // released before the recogniser woke up: stop as soon as it does, but never hang forever
+        clearTimeout(watchdog)
+        watchdog = window.setTimeout(() => {
+          try {
+            rec?.abort()
+          } catch {
+            /* already stopped */
+          }
+          finish()
+        }, 8000)
       }
-      finals = fin
-      interim = (fin.map((f) => f[0]?.transcript ?? "").join(" ") + " " + live).trim()
-      pulse = 1
-      set({ interim })
     }
-    rec.onerror = (e) => {
-      error = e.error
+
+    const begin = () => {
+      const r = new Ctor()
+      rec = r
+      started = false
+      startedAt = performance.now()
+      finals = []
+      r.lang = PACKS[lang].bcp
+      r.interimResults = true
+      r.continuous = false
+      r.maxAlternatives = 4
+
+      const markStarted = () => {
+        if (rec !== r || started) return
+        started = true
+        startedAt = performance.now()
+        if (stopWanted) {
+          clearTimeout(watchdog)
+          scheduleStop()
+        }
+      }
+      r.onaudiostart = markStarted
+      r.onstart = () => {
+        // browsers that never fire audiostart: treat "started" as ready shortly after
+        window.setTimeout(markStarted, 500)
+      }
+      r.onresult = (e) => {
+        if (rec !== r) return
+        const fin: Alt[][] = []
+        let live = ""
+        for (let i = 0; i < e.results.length; i++) {
+          const res = e.results[i]
+          const list = Array.from({ length: res.length }, (_, k) => res[k])
+          if (res.isFinal) fin.push(list)
+          else live += list[0]?.transcript ?? ""
+        }
+        finals = fin
+        interim = [...banked.map((a) => a[0]?.transcript ?? ""), ...fin.map((f) => f[0]?.transcript ?? ""), live].join(" ").replace(/\s+/g, " ").trim()
+        pulse = 1
+        if (mine()) set({ interim })
+      }
+      r.onerror = (e) => {
+        if (rec === r) error = e.error
+      }
+      r.onend = () => {
+        if (rec !== r || ended) return
+        banked.push(...finals)
+        finals = []
+        const ranMs = performance.now() - startedAt
+        const fatal = error !== undefined && FATAL.has(error)
+        if (!stopWanted && mine() && keepGoing() && !fatal && started && ranMs > 250 && restarts < 8) {
+          restarts++
+          error = undefined
+          try {
+            begin() // Chrome ended the segment at a pause while the button is still held: carry on
+            return
+          } catch {
+            /* fall through and finish */
+          }
+        }
+        finish()
+      }
+      r.start()
     }
-    rec.onend = finish
-    active = { rec, finish }
+
+    active = {
+      stop: requestStop,
+      abort: () => {
+        stopWanted = true
+        try {
+          rec?.abort()
+        } catch {
+          /* already stopped */
+        }
+        finish(true)
+      },
+    }
     set({ listening: true, interim: "" })
     startFakeMeter()
     try {
-      rec.start()
+      begin()
     } catch {
       finish()
     }
@@ -234,10 +357,10 @@ export function listen(lang: Lang): Promise<Heard> {
 }
 
 export function stopListening() {
-  active?.rec.stop()
+  active?.stop()
 }
 export function abortListening() {
-  active?.rec.abort()
+  active?.abort()
 }
 
 // a gentle synthetic level when we can't read the mic directly (most phones)
