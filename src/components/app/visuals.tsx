@@ -18,6 +18,11 @@ export const FACT_TONE: Record<FactId, { bg: string; fg: string; sub: string; bo
   earlyPayoff: { bg: "#105666", fg: "#f7f4d5", sub: "#e8b5ab" },
 }
 
+/** Clay for a fact surface: tinted clay for the coloured swatches, cream clay for the beige one. */
+export const clayFor = (fact: FactId) => (FACT_TONE[fact].border ? "clay" : "clay-tone")
+export const clayStyle = (fact: FactId): React.CSSProperties =>
+  ({ background: FACT_TONE[fact].bg, color: FACT_TONE[fact].fg, "--clay": FACT_TONE[fact].bg }) as React.CSSProperties
+
 /** The big number on each card. */
 export function headline(fact: FactId): string {
   switch (fact) {
@@ -194,7 +199,7 @@ export function FactSwatch({
   const tone = FACT_TONE[fact]
   const t = pack.facts[fact]
   return (
-    <div className={cn("rounded-[24px] p-5", className)} style={{ background: tone.bg, color: tone.fg, border: tone.border ? `1px solid ${tone.border}` : undefined }}>
+    <div className={cn("rounded-[26px] p-5", clayFor(fact), className)} style={clayStyle(fact)}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-[15px] font-semibold" style={{ color: tone.sub }}>
           {t.title}

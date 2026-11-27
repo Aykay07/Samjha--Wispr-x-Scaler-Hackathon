@@ -38,7 +38,7 @@ export function PhoneFrame({ children, maxScale = 1, reserve = 40 }: { children:
     <div style={{ width: FRAME_W * scale, height: FRAME_H * scale }} className="relative shrink-0">
       <div
         style={{ width: FRAME_W, height: FRAME_H, transform: `scale(${scale})`, transformOrigin: "top left" }}
-        className="absolute left-0 top-0 rounded-[62px] bg-forest p-[11px] shadow-[0_40px_80px_-40px_rgba(10,51,35,.55)]"
+        className="clay-tone absolute left-0 top-0 rounded-[62px] bg-forest p-[11px]"
       >
         <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[52px] bg-paper">
           <div className="relative z-30 flex h-[46px] shrink-0 items-center justify-between px-8 pt-1 text-[14px] font-semibold text-forest">
@@ -82,7 +82,7 @@ export default function AppPage() {
           <Link to="/" className="rounded-full px-3 py-2 text-forest/65 hover:text-forest">
             Website
           </Link>
-          <a href="https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon" target="_blank" rel="noreferrer" className="rounded-full border border-line px-4 py-2 font-medium">
+          <a href="https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon" target="_blank" rel="noreferrer" className="clay clay-press rounded-full px-4 py-2 font-medium">
             GitHub
           </a>
         </nav>
@@ -114,7 +114,7 @@ export default function AppPage() {
 
         <aside className="hidden w-[340px] shrink-0 lg:block">
           <div className="mono text-[11px] text-forest/55">What the lender sees · live</div>
-          <div className="card mt-3 rounded-[24px] p-5">
+          <div className="card mt-3 rounded-[28px] p-5">
             <OfficerSummary />
           </div>
           <p className="mt-4 text-[12px] leading-relaxed text-forest/55">

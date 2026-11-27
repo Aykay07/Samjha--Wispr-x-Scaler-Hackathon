@@ -12,7 +12,7 @@ export function Logo({ className, size = "md" }: { className?: string; size?: "m
   const big = size === "lg"
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <span className={cn("relative inline-block rounded-full bg-rose", big ? "size-9" : "size-7")}>
+      <span className={cn("clay-tone relative inline-block rounded-full bg-rose", big ? "size-9" : "size-7")} style={{ "--clay": "#d3968c" } as React.CSSProperties}>
         <span className="absolute left-[33%] top-[36%] h-[26%] w-[11%] rounded-full bg-cream" />
         <span className="absolute right-[33%] top-[36%] h-[26%] w-[11%] rounded-full bg-cream" />
       </span>
@@ -66,10 +66,10 @@ export function MicButton({ label, size = 84, className }: { label?: string; siz
           }}
           whileTap={{ scale: 0.95 }}
           className={cn(
-            "relative grid touch-none select-none place-items-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/40",
+            "clay-tone clay-press relative grid touch-none select-none place-items-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/40",
             v.listening ? "bg-rose text-forest" : "bg-teal text-cream",
           )}
-          style={{ width: size, height: size }}
+          style={{ width: size, height: size, "--clay": v.listening ? "#d3968c" : "#105666" } as React.CSSProperties}
         >
           <Mic className="size-[36%]" strokeWidth={2.2} />
         </motion.button>
@@ -126,7 +126,7 @@ export function KeyboardAnswer() {
   if (!s.showKeyboard) return null
   return (
     <form
-      className="card mt-2 flex w-full items-center gap-2 rounded-full py-1 pl-4 pr-1"
+      className="clay-well mt-2 flex w-full items-center gap-2 rounded-full py-1 pl-4 pr-1"
       onSubmit={(e) => {
         e.preventDefault()
         flow.typed(text)
@@ -134,7 +134,7 @@ export function KeyboardAnswer() {
       }}
     >
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder={pack.ui.typeHere} className="min-w-0 flex-1 bg-transparent text-[15px] text-forest outline-none placeholder:text-forest/40" />
-      <button type="submit" className="grid size-9 place-items-center rounded-full bg-forest text-cream" aria-label="Send">
+      <button type="submit" className="clay-tone clay-press grid size-9 place-items-center rounded-full bg-forest text-cream" aria-label="Send">
         <SendHorizontal className="size-4" />
       </button>
     </form>
@@ -143,7 +143,7 @@ export function KeyboardAnswer() {
 
 export function KeyboardToggle() {
   return (
-    <button type="button" onClick={() => flow.toggleKeyboard()} className="grid size-11 place-items-center rounded-full border border-line text-forest/60" aria-label="Type instead">
+    <button type="button" onClick={() => flow.toggleKeyboard()} className="clay clay-press grid size-11 place-items-center rounded-full text-forest/60" aria-label="Type instead">
       <Keyboard className="size-[18px]" />
     </button>
   )
@@ -154,7 +154,7 @@ export function LangSwitch() {
   const [open, setOpen] = React.useState(false)
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-9 items-center gap-1 rounded-full px-2.5 text-[14px] font-medium text-forest/80 hover:bg-forest/5">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="clay clay-press flex h-9 items-center gap-1 rounded-full px-3 text-[14px] font-medium text-forest/80">
         {PACKS[s.lang].native}
         <ChevronDown className="size-4 opacity-60" />
       </button>
@@ -164,7 +164,7 @@ export function LangSwitch() {
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="card absolute right-0 top-10 z-50 w-36 overflow-hidden rounded-2xl p-1 shadow-[0_12px_30px_-12px_rgba(10,51,35,.25)]"
+            className="clay absolute right-0 top-11 z-50 w-36 overflow-hidden rounded-2xl p-1"
           >
             {LANGS.map((l) => (
               <button
@@ -218,8 +218,8 @@ export function TopBar() {
 
 export function RoundButton({ onClick, icon, label, primary, disabled }: { onClick: () => void; icon: React.ReactNode; label: string; primary?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="flex w-[76px] flex-col items-center gap-1.5 disabled:opacity-40">
-      <span className={cn("grid size-[58px] place-items-center rounded-full transition active:scale-95", primary ? "bg-forest text-cream" : "border border-line bg-cream text-forest")}>{icon}</span>
+    <button type="button" disabled={disabled} onClick={onClick} className="group flex w-[76px] flex-col items-center gap-1.5 disabled:opacity-40">
+      <span className={cn("clay-press grid size-[58px] place-items-center rounded-full transition group-active:translate-y-px", primary ? "clay-tone bg-forest text-cream" : "clay text-forest")}>{icon}</span>
       <span className="text-[13px] font-medium text-forest/75">{label}</span>
     </button>
   )

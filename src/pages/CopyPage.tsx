@@ -43,7 +43,7 @@ export default function CopyPage() {
       <div className="mx-auto max-w-md px-5 pb-12 pt-6">
         <div className="flex items-center justify-between">
           <Logo />
-          <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold", ok === false ? "bg-rose/40" : "bg-moss/35")}>
+          <span className={cn("clay flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold", ok === false ? "text-[#8a3b30]" : "text-forest")}>
             {ok === false ? <ShieldAlert className="size-4" /> : <ShieldCheck className="size-4" />}
             {ok === false ? "Seal mismatch" : pack.ui.verified}
           </span>
@@ -54,7 +54,7 @@ export default function CopyPage() {
           {r.borrower} · {r.loan} · {new Date(r.sealed).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
         </p>
 
-        <button type="button" onClick={playAll} className="mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-forest text-[19px] font-semibold text-cream active:scale-[0.99]">
+        <button type="button" onClick={playAll} className="clay-tone clay-press mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-forest text-[19px] font-semibold text-cream">
           <Play className="size-6 fill-cream" /> {pack.ui.listen}
         </button>
 
@@ -67,7 +67,7 @@ export default function CopyPage() {
                 <button
                   type="button"
                   onClick={() => void say(pack.facts[f].explain, r.lang)}
-                  className="absolute right-4 top-12 grid size-10 place-items-center rounded-full bg-cream/90 text-forest"
+                  className="clay clay-press absolute right-4 top-12 grid size-10 place-items-center rounded-full text-forest"
                   aria-label={pack.ui.listen}
                 >
                   <Play className="size-4 fill-forest" />

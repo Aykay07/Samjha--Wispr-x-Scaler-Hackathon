@@ -55,7 +55,41 @@ body {
   .display { font-family: var(--font-display); letter-spacing: -0.01em; }
   .mono { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; }
   .tabular { font-variant-numeric: tabular-nums; }
-  .card { background: var(--color-cream); border: 1px solid var(--color-line); }
+  /* ---------- clay: soft, puffy, pressable ----------
+     A light from the top-left: a bright inner highlight, a soft inner shade bottom-right,
+     and a gentle drop shadow tinted with the surface's own colour. */
+  .card,
+  .clay {
+    background: var(--color-cream);
+    box-shadow:
+      inset 3px 4px 8px rgba(255, 255, 255, 0.95),
+      inset -4px -6px 12px rgba(10, 51, 35, 0.07),
+      7px 10px 22px -10px rgba(10, 51, 35, 0.26),
+      0 1px 2px rgba(10, 51, 35, 0.06);
+  }
+  /* coloured clay: set --clay to the surface colour so the shadow carries its tint */
+  .clay-tone {
+    box-shadow:
+      inset 3px 4px 9px rgba(255, 255, 255, 0.26),
+      inset -5px -7px 12px rgba(0, 0, 0, 0.18),
+      8px 12px 24px -10px color-mix(in srgb, var(--clay, #0a3323) 72%, transparent),
+      0 1px 2px rgba(10, 51, 35, 0.12);
+  }
+  /* buttons sink in when pressed */
+  .clay-press { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .clay-press:active {
+    transform: translateY(1px) scale(0.985);
+    box-shadow:
+      inset 3px 4px 10px rgba(0, 0, 0, 0.16),
+      inset -2px -3px 6px rgba(255, 255, 255, 0.35) !important;
+  }
+  /* recessed wells for inputs and tracks */
+  .clay-well {
+    background: rgba(10, 51, 35, 0.045);
+    box-shadow:
+      inset 2px 3px 6px rgba(10, 51, 35, 0.12),
+      inset -2px -3px 6px rgba(255, 255, 255, 0.8);
+  }
   .noscroll::-webkit-scrollbar { display: none; }
   .noscroll { scrollbar-width: none; }
 }

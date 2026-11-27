@@ -42,13 +42,13 @@ export function OfficerSummary({ className }: { className?: string }) {
         </div>
       </div>
 
-      <div className="mt-3 divide-y divide-line border-t border-line">
+      <div className="mt-3 space-y-1.5">
         {FACTS.map((f) => {
           const r = s.facts[f]
           const last = r.attempts[r.attempts.length - 1]
           const clip = s.clips[clipKey(f, r.attempts.length - 1)]
           return (
-            <div key={f} className="flex items-center gap-3 py-2.5">
+            <div key={f} className="clay-well flex items-center gap-3 rounded-2xl px-3 py-2.5">
               <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: FACT_TONE[f].bg === "#fbf9e8" ? "#c9c7a6" : FACT_TONE[f].bg }} />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-semibold">
@@ -75,7 +75,7 @@ export function OfficerSummary({ className }: { className?: string }) {
                 </button>
               ) : null}
               {r.status === "passed" ? (
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-moss">
+                <span className="clay-tone grid size-6 shrink-0 place-items-center rounded-full bg-moss" style={{ "--clay": "#839958" } as React.CSSProperties}>
                   <Check className="size-3.5" strokeWidth={3} />
                 </span>
               ) : r.status === "help" ? (
@@ -89,7 +89,7 @@ export function OfficerSummary({ className }: { className?: string }) {
       </div>
 
       {s.sealHash ? (
-        <div className="mt-3 flex items-center justify-between rounded-xl bg-forest px-3 py-2 text-[11px] text-cream">
+        <div className="clay-tone mt-3 flex items-center justify-between rounded-2xl bg-forest px-3 py-2.5 text-[11px] text-cream">
           <span className="mono">{sealCode(s.sealHash)}</span>
           <span className="opacity-70">SHA-256 sealed</span>
         </div>

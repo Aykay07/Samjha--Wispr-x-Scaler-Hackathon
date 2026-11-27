@@ -15,7 +15,7 @@ import { LANGS, PACKS, type Pack } from "@/lib/i18n"
 import { copyUrl, encodeCopy, sealCode } from "@/lib/record"
 import type { Question } from "@/lib/questions"
 import { cn, rupees } from "@/lib/utils"
-import { FACT_TONE, FactSwatch, headline } from "./visuals"
+import { FACT_TONE, FactSwatch, clayFor, clayStyle, headline } from "./visuals"
 import { Caption, KeyboardAnswer, KeyboardToggle, Logo, MicButton, RoundButton, TopBar, Transcript } from "./parts"
 import { OfficerSummary } from "./OfficerSummary"
 
@@ -110,7 +110,7 @@ function OfficerScreen() {
     <div className="noscroll h-full overflow-y-auto px-5 pb-8 pt-4">
       <div className="flex items-center justify-between">
         <Logo />
-        <span className="mono rounded-full border border-line px-2.5 py-1 text-[10px] text-forest/70">Officer</span>
+        <span className="clay mono rounded-full px-3 py-1.5 text-[10px] text-forest/70">Officer</span>
       </div>
       <h1 className="display mt-6 text-[30px] font-semibold leading-[1.08] tracking-tight">
         Before she signs, make sure <span className="text-teal">she understood.</span>
@@ -119,7 +119,10 @@ function OfficerScreen() {
         <FrostedFolderLookbook
           height="280px"
           background="transparent"
-          tint="#105666"
+          tint="#839958"
+          deep="#17472f"
+          deeper="#0d2f1f"
+          ink="#f7f4d5"
           paper="#fbf9e8"
           title="Key Facts Statement"
           subtitle={LOAN.id}
@@ -133,7 +136,7 @@ function OfficerScreen() {
       </div>
 
       <div className="card mt-2 flex items-center gap-3 rounded-2xl p-3">
-        <div className="grid size-10 place-items-center rounded-full bg-rose text-[14px] font-semibold text-forest">SD</div>
+        <div className="clay-tone grid size-10 place-items-center rounded-full bg-rose text-[14px] font-semibold text-forest" style={{ "--clay": "#d3968c" } as React.CSSProperties}>SD</div>
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold">{LOAN.borrower.name}</div>
           <div className="truncate text-[12px] text-forest/60">
@@ -149,7 +152,7 @@ function OfficerScreen() {
             key={l}
             type="button"
             onClick={() => flow.setLang(l)}
-            className={cn("rounded-2xl px-4 py-3 text-left transition", s.lang === l ? "bg-forest text-cream" : "card hover:bg-forest/5")}
+            className={cn("clay-press rounded-2xl px-4 py-3 text-left", s.lang === l ? "clay-tone bg-forest text-cream" : "clay")}
           >
             <div className="text-[19px] font-semibold leading-tight">{PACKS[l].native}</div>
             <div className={cn("mono text-[10px]", s.lang === l ? "text-cream/60" : "text-forest/45")}>{PACKS[l].bcp}</div>
@@ -165,7 +168,7 @@ function OfficerScreen() {
         <input type="checkbox" checked={s.recordAudio} onChange={(e) => flow.setRecordAudio(e.target.checked)} className="size-5 accent-[#0a3323]" />
       </label>
 
-      <button type="button" onClick={() => void flow.beginSession()} className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-forest text-[16px] font-semibold text-cream active:scale-[0.99]">
+      <button type="button" onClick={() => void flow.beginSession()} className="clay-tone clay-press mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-forest text-[16px] font-semibold text-cream">
         Hand the phone to Sunita <ArrowRight className="size-5" />
       </button>
       <p className="mt-3 text-center text-[12px] leading-relaxed text-forest/55">
@@ -187,7 +190,7 @@ function HandoverScreen({ pack, retry }: { pack: Pack; retry: boolean }) {
       <div className="flex flex-col items-center">
         <div className="relative grid place-items-center">
           <motion.span className="absolute size-[150px] rounded-full border-2 border-rose" animate={{ scale: [1, 1.25], opacity: [0.8, 0] }} transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }} />
-          <motion.button type="button" whileTap={{ scale: 0.95 }} onClick={() => flow.borrowerStart()} className="relative grid size-[150px] place-items-center rounded-full bg-forest text-cream">
+          <motion.button type="button" whileTap={{ scale: 0.95 }} onClick={() => flow.borrowerStart()} className="clay-tone clay-press relative grid size-[150px] place-items-center rounded-full bg-forest text-cream">
             <span className="flex flex-col items-center">
               <Play className="size-10 fill-cream" />
               <span className="display mt-1 text-[22px] font-semibold leading-none">{pack.ui.start}</span>
@@ -197,7 +200,7 @@ function HandoverScreen({ pack, retry }: { pack: Pack; retry: boolean }) {
         <p className="mt-6 max-w-[16rem] text-[17px] leading-snug text-forest/75">{pack.ui.startHint}</p>
         <div className="mt-4 flex gap-1.5">
           {LANGS.map((l) => (
-            <button key={l} type="button" onClick={() => flow.setLang(l)} className={cn("rounded-full px-3 py-1.5 text-[13px] font-medium", l === flow.get().lang ? "bg-forest text-cream" : "border border-line text-forest/70")}>
+            <button key={l} type="button" onClick={() => flow.setLang(l)} className={cn("clay-press rounded-full px-3 py-1.5 text-[13px] font-medium", l === flow.get().lang ? "clay-tone bg-forest text-cream" : "clay text-forest/70")}>
               {PACKS[l].native}
             </button>
           ))}
@@ -228,8 +231,8 @@ function ExplainScreen({ s, pack }: { s: FlowState; pack: Pack }) {
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.12 * i }}
-                  className="flex h-9 items-center justify-between rounded-xl px-3 text-[13px] font-semibold"
-                  style={{ background: FACT_TONE[f].bg, color: FACT_TONE[f].fg, border: FACT_TONE[f].border ? `1px solid ${FACT_TONE[f].border}` : undefined }}
+                  className={cn("flex h-10 items-center justify-between rounded-2xl px-3.5 text-[13px] font-semibold", clayFor(f))}
+                  style={clayStyle(f)}
                 >
                   <span>{pack.facts[f].title}</span>
                   <span className="mono text-[10px] opacity-70">0{i + 1}</span>
@@ -241,7 +244,7 @@ function ExplainScreen({ s, pack }: { s: FlowState; pack: Pack }) {
         {s.phase === "teachIntro" ? (
           <div className="flex flex-col items-center text-center">
             <div className="display text-[32px] font-semibold leading-tight">{s.retry ? pack.say.retryIntro : pack.ui.yourTurn}</div>
-            <div className="mt-5 grid size-20 place-items-center rounded-full bg-teal text-cream">
+            <div className="clay-tone mt-5 grid size-20 place-items-center rounded-full bg-teal text-cream" style={{ "--clay": "#105666" } as React.CSSProperties}>
               <Mic className="size-8" />
             </div>
             <div className="mt-3 text-[16px] text-forest/70">{pack.ui.hold}</div>
@@ -269,10 +272,10 @@ function ConfirmCard({ value, pack }: { value: number; pack: Pack }) {
         {rupees(value)}
       </motion.div>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => flow.confirmTap(true)} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-moss text-[21px] font-semibold text-forest active:scale-95">
+        <button type="button" onClick={() => flow.confirmTap(true)} className="clay-tone clay-press flex h-16 items-center justify-center gap-2 rounded-2xl bg-moss text-[21px] font-semibold text-forest" style={{ "--clay": "#839958" } as React.CSSProperties}>
           <Check className="size-6" strokeWidth={2.6} /> {pack.ui.yes}
         </button>
-        <button type="button" onClick={() => flow.confirmTap(false)} className="flex h-16 items-center justify-center gap-2 rounded-2xl border-2 border-forest/20 text-[21px] font-semibold active:scale-95">
+        <button type="button" onClick={() => flow.confirmTap(false)} className="clay clay-press flex h-16 items-center justify-center gap-2 rounded-2xl text-[21px] font-semibold">
           <X className="size-6" strokeWidth={2.6} /> {pack.ui.no}
         </button>
       </div>
@@ -294,16 +297,16 @@ function PicturesCard({ q, pack }: { q: Question; pack: Pack }) {
             transition={{ delay: i * 0.06 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => flow.pickPicture(c)}
-            className="card flex h-32 flex-col items-center justify-center gap-2 rounded-2xl"
+            className="clay clay-press flex h-32 flex-col items-center justify-center gap-2 rounded-3xl"
           >
             {typeof c === "number" ? (
               <>
-                <span className="grid size-10 place-items-center rounded-full bg-rose text-[17px] font-semibold">₹</span>
+                <span className="clay-tone grid size-10 place-items-center rounded-full bg-rose text-[17px] font-semibold" style={{ "--clay": "#d3968c" } as React.CSSProperties}>₹</span>
                 <span className="display tabular text-[19px] font-semibold">{rupees(c)}</span>
               </>
             ) : (
               <>
-                <span className={cn("grid size-12 place-items-center rounded-full", c ? "bg-moss" : "border-2 border-forest/20")}>{c ? <Check className="size-7" strokeWidth={2.6} /> : <X className="size-7" strokeWidth={2.6} />}</span>
+                <span className={cn("grid size-12 place-items-center rounded-full", c ? "clay-tone bg-moss" : "clay")} style={{ "--clay": "#839958" } as React.CSSProperties}>{c ? <Check className="size-7" strokeWidth={2.6} /> : <X className="size-7" strokeWidth={2.6} />}</span>
                 <span className="display text-[21px] font-semibold">{c ? pack.ui.yes : pack.ui.no}</span>
               </>
             )}
@@ -320,7 +323,7 @@ function CorrectCard({ s, pack }: { s: FlowState; pack: Pack }) {
   const last = s.facts[q.fact].attempts[s.facts[q.fact].attempts.length - 1]
   return (
     <div className="flex w-full flex-col items-center text-center">
-      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }} className="grid size-20 place-items-center rounded-full bg-moss">
+      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }} className="clay-tone grid size-20 place-items-center rounded-full bg-moss" style={{ "--clay": "#839958" } as React.CSSProperties}>
         <Check className="size-11 text-forest" strokeWidth={2.8} />
       </motion.div>
       <div className="mt-4 text-[17px] font-semibold text-forest/75">{pack.facts[q.fact].title}</div>
@@ -384,7 +387,7 @@ function HandbackScreen() {
       <div className="card mt-4 rounded-3xl p-4">
         <OfficerSummary />
       </div>
-      <button type="button" onClick={() => flow.officerRetry()} className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-forest text-[16px] font-semibold text-cream">
+      <button type="button" onClick={() => flow.officerRetry()} className="clay-tone clay-press mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-forest text-[16px] font-semibold text-cream">
         I've explained. Hand back to Sunita <ArrowRight className="size-5" />
       </button>
       <button type="button" onClick={() => flow.restart()} className="mt-3 w-full text-center text-[13px] text-forest/50">
@@ -411,8 +414,8 @@ function SealStack({ s, pack }: { s: FlowState; pack: Pack }) {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.12 * i, type: "spring", stiffness: 220, damping: 22 }}
-              className="flex h-[52px] items-center justify-between rounded-2xl px-4"
-              style={{ background: tone.bg, color: tone.fg, border: tone.border ? `1px solid ${tone.border}` : undefined }}
+              className={cn("flex h-[52px] items-center justify-between rounded-2xl px-4", clayFor(f))}
+              style={clayStyle(f)}
             >
               <span className="flex items-baseline gap-2">
                 <span className="mono text-[10px]" style={{ color: tone.sub }}>
@@ -429,7 +432,7 @@ function SealStack({ s, pack }: { s: FlowState; pack: Pack }) {
         initial={{ scale: 1.8, opacity: 0, rotate: -20 }}
         animate={{ scale: 1, opacity: 1, rotate: -9 }}
         transition={{ delay: 0.85, type: "spring", stiffness: 260, damping: 14 }}
-        className="absolute -top-[70px] left-1/2 -ml-[46px] grid size-[92px] place-items-center rounded-full border-[3px] border-rose bg-forest text-center text-cream"
+        className="clay-tone absolute -top-[70px] left-1/2 -ml-[46px] grid size-[92px] place-items-center rounded-full border-[3px] border-rose bg-forest text-center text-cream"
       >
         <div>
           <div className="display text-[22px] font-semibold leading-none">समझा</div>
@@ -485,7 +488,7 @@ function SealedScreen({ s, pack }: { s: FlowState; pack: Pack }) {
       </div>
 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2 }} className="card mt-5 flex items-center gap-4 rounded-3xl p-4">
-        <div className="shrink-0 rounded-xl bg-white p-1.5">{qr ? <img src={qr} alt="QR code for her copy" className="size-[96px]" /> : <div className="size-[96px]" />}</div>
+        <div className="clay-well shrink-0 rounded-2xl bg-white p-2">{qr ? <img src={qr} alt="QR code for her copy" className="size-[96px]" /> : <div className="size-[96px]" />}</div>
         <div className="min-w-0">
           <div className="text-[17px] font-semibold leading-tight">{pack.ui.copy}</div>
           {url ? (
@@ -497,10 +500,10 @@ function SealedScreen({ s, pack }: { s: FlowState; pack: Pack }) {
       </motion.div>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <button type="button" onClick={() => void hearAnswers()} className="flex h-13 items-center justify-center gap-2 rounded-2xl border border-line py-3.5 text-[15px] font-semibold">
+        <button type="button" onClick={() => void hearAnswers()} className="clay clay-press flex items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-semibold">
           <Headphones className="size-5" /> {pack.ui.hearAnswers}
         </button>
-        <button type="button" onClick={() => flow.replayDone()} className="flex h-13 items-center justify-center gap-2 rounded-2xl border border-line py-3.5 text-[15px] font-semibold">
+        <button type="button" onClick={() => flow.replayDone()} className="clay clay-press flex items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-semibold">
           <RotateCcw className="size-5" /> {pack.ui.again}
         </button>
       </div>
