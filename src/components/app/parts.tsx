@@ -7,16 +7,14 @@ import { LANGS, PACKS } from "@/lib/i18n"
 import { FACTS } from "@/lib/kfs"
 import { ISSUE_TEXT } from "@/voice/support"
 import { FACT_TONE } from "./visuals"
+import Avatar from "@/components/ui/components-primitives-avatar"
 import { cn } from "@/lib/utils"
 
 export function Logo({ className, size = "md" }: { className?: string; size?: "md" | "lg" }) {
   const big = size === "lg"
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <span className={cn("clay-tone relative inline-block rounded-full bg-rose", big ? "size-9" : "size-7")} style={{ "--clay": "#d3968c" } as React.CSSProperties}>
-        <span className="absolute left-[33%] top-[36%] h-[26%] w-[11%] rounded-full bg-cream" />
-        <span className="absolute right-[33%] top-[36%] h-[26%] w-[11%] rounded-full bg-cream" />
-      </span>
+      <Avatar color="rose" px={big ? 36 : 28} />
       <span className={cn("display font-semibold leading-none tracking-tight", big ? "text-[26px]" : "text-[21px]")}>samjha</span>
     </div>
   )

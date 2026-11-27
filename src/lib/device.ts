@@ -1,7 +1,7 @@
 /*
-  Budget Android phones are the real target device. "Lite" mode thins the fur and lowers the
-  render resolution so the experience stays smooth; it's chosen automatically and can be
-  forced with ?lite=1 (or turned off with ?lite=0).
+  Budget Android phones are the real target device. "Lite" mode is chosen automatically on
+  low-memory phones (or forced with ?lite=1, turned off with ?lite=0) for anything heavy we
+  add later.
 */
 type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
 
@@ -18,12 +18,3 @@ export function prefersLite(): boolean {
 export const isAndroid = () => /Android/i.test(navigator.userAgent)
 export const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent)
 export const isTouch = () => matchMedia("(pointer: coarse)").matches
-
-export function webglOK(): boolean {
-  try {
-    const c = document.createElement("canvas")
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"))
-  } catch {
-    return false
-  }
-}

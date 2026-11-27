@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, Check, Headphones, Mic, Play, RotateCcw, X } fro
 import { flow, useFlow, type FlowState } from "@/app/flow"
 import { useVoice, say } from "@/voice/speech"
 import { ISSUE_TEXT } from "@/voice/support"
-import { FuzzyBuddy, type Mood } from "@/components/buddy/FuzzyBuddy"
+import { OrbBuddy, type Mood } from "@/components/buddy/OrbBuddy"
 import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook"
 import { FACTS, LOAN, COST, type FactId } from "@/lib/kfs"
 import { LANGS, PACKS, type Pack } from "@/lib/i18n"
@@ -64,7 +64,7 @@ export function SamjhaApp({ lite = false }: { lite?: boolean }) {
     <div className={cn("relative flex h-full w-full flex-col overflow-hidden bg-paper text-forest", lite && "lite")}>
       {showTop ? <TopBar /> : null}
       <motion.div className="relative z-10 shrink-0" initial={false} animate={{ height: BUDDY_H[s.phase] }} transition={{ type: "spring", stiffness: 140, damping: 22 }}>
-        <FuzzyBuddy mood={mood} level={v.level} lite={lite} className="absolute inset-0" />
+        <OrbBuddy mood={mood} level={v.level} className="absolute inset-0" />
       </motion.div>
       <div className="relative z-10 min-h-0 flex-1">
         <AnimatePresence mode="wait">

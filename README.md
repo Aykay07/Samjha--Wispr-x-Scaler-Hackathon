@@ -65,13 +65,14 @@ flowchart LR
 | `src/app/flow.ts` | The session state machine: explain → ask → confirm → correct or re-explain → seal or hand back. |
 | `src/voice/speech.ts` | Browser speech synthesis and recognition, with sentence chunking, push-to-talk, a mic meter and answer recording. Amounts are spoken as words (`उनतीस हज़ार चार सौ रुपये`). |
 | `src/lib/record.ts` | The sealed record, SHA-256, and the QR copy link (the whole record travels inside the link: no server). |
-| `src/components/buddy/FuzzyBuddy.tsx` | Samjha's face: a three.js fur creature that talks, listens (fur ruffles with her voice), cheers and stays gentle. |
+| `src/components/buddy/OrbBuddy.tsx` | Samjha's face: an orb in the palette's rosy brown that bobs while it talks, leans in and swells with her voice while it listens, hops for a right answer and sways gently for a wrong one. |
 | `src/components/ui/frosted-folder-lookbook.tsx` | The KFS as a frosted plastic folder that opens into the five fact cards. |
-| `src/components/ui/fuzzy-critter-footer.tsx` | The website footer's critter family. |
+| `src/components/ui/confused-crowd-footer.tsx` | The website footer: borrowers walk past looking at their phones, and each “?” turns into a “✓” as they cross the middle. |
+| `src/voice/support.ts` | Knows when a browser can't hear her (Brave blocks the speech service; plain http; blocked or busy mic) so it's never counted as her being quiet. |
 
 **Design.** A flat, light palette with one colour per fact (dark green, moss, beige, rosy brown, midnight green): the five facts are literally the five swatches. Rounded display type (Fredoka, Baloo for Indic scripts) for the big words; plain Inter, Mukta and Hind Madurai for everything people read for meaning; IBM Plex Mono for small labels.
 
-**No API keys, no backend.** Speech runs on the browser's own engines; the app is a static site and an installable PWA that works offline once loaded. **Lite mode** (automatic on low-memory phones, or `?lite=1`) thins the fur and lowers the render resolution for budget Android devices.
+**No API keys, no backend.** Speech runs on the browser's own engines; the app is a static site and an installable PWA that works offline once loaded. No 3D library and no WebGL: everything is CSS, SVG and spring animation, so it stays smooth on budget Android phones.
 
 The language packs were reviewed for natural, spoken phrasing: Tamil is rewritten in everyday spoken Tamil, Marathi is native-reviewed.
 
@@ -100,7 +101,7 @@ npm run build
 ```
 
 ## Honest limits
-- Speech recognition needs **Chrome** (Android or desktop). Other browsers fall back to pictures and typing.
+- Speech recognition needs **Chrome** (Android or desktop). Brave has the feature but blocks the speech service behind it; there, and in other browsers without it, the app says so and falls back to pictures and typing.
 - Voice quality depends on the device's installed voices. With no Marathi voice installed, Samjha reads Marathi with a Hindi voice (same script).
 - Demo data only: a sample lender and borrower, not a real loan.
 - The seal proves the record wasn't changed. It doesn't prove understanding on its own; the teach-back does that.
