@@ -1,10 +1,11 @@
 import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Check, ChevronDown, Keyboard, Mic, SendHorizontal } from "lucide-react"
+import { Check, ChevronDown, Keyboard, Mic, MicOff, SendHorizontal } from "lucide-react"
 import { flow, useFlow, type FlowState } from "@/app/flow"
 import { useVoice } from "@/voice/speech"
 import { LANGS, PACKS } from "@/lib/i18n"
 import { FACTS } from "@/lib/kfs"
+import { ISSUE_TEXT } from "@/voice/support"
 import { FACT_TONE } from "./visuals"
 import { cn } from "@/lib/utils"
 
@@ -32,6 +33,8 @@ export function MicButton({ label, size = 84, className }: { label?: string; siz
     void flow.micDown()
   }
   const up = () => flow.micUp()
+  // Brave, no speech support, plain http, or a dead speech service: the mic can't listen here
+  const off = s.voiceIssue !== null && s.voiceIssue !== "denied" && s.voiceIssue !== "busy"
   return (
     <div className={cn("flex flex-col items-center", className)}>
       <div className="relative grid place-items-center" style={{ width: size * 1.5, height: size * 1.3 }}>
@@ -67,14 +70,14 @@ export function MicButton({ label, size = 84, className }: { label?: string; siz
           whileTap={{ scale: 0.95 }}
           className={cn(
             "clay-tone clay-press relative grid touch-none select-none place-items-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/40",
-            v.listening ? "bg-rose text-forest" : "bg-teal text-cream",
+            off ? "bg-cream text-forest/35" : v.listening ? "bg-rose text-forest" : "bg-teal text-cream",
           )}
-          style={{ width: size, height: size, "--clay": v.listening ? "#d3968c" : "#105666" } as React.CSSProperties}
+          style={{ width: size, height: size, "--clay": off ? "#c9c7a6" : v.listening ? "#d3968c" : "#105666" } as React.CSSProperties}
         >
-          <Mic className="size-[36%]" strokeWidth={2.2} />
+          {off ? <MicOff className="size-[34%]" strokeWidth={2.2} /> : <Mic className="size-[36%]" strokeWidth={2.2} />}
         </motion.button>
       </div>
-      <div className="-mt-2 min-h-5 text-center text-[14px] font-medium text-forest/75">{v.listening ? pack.ui.listening : label ?? pack.ui.hold}</div>
+      <div className="-mt-2 min-h-5 text-center text-[14px] font-medium text-forest/75">{off ? pack.ui.voiceOff : v.listening ? pack.ui.listening : label ?? pack.ui.hold}</div>
     </div>
   )
 }
@@ -112,8 +115,8 @@ export function Transcript() {
     <div className="flex min-h-[30px] items-center justify-center px-2">
       {v.listening && v.interim ? (
         <div className="rounded-full bg-rose/25 px-3 py-1 text-center text-[15px] text-forest">“{v.interim}”</div>
-      ) : s.micDenied ? (
-        <div className="text-center text-[12px] text-forest/60">{typeof window !== "undefined" && !window.isSecureContext ? "Voice needs https:// or localhost (not a plain http:// IP address). Use the pictures or type for now." : "Microphone blocked: allow it in the browser, or tap the pictures"}</div>
+      ) : s.voiceIssue ? (
+        <div className="max-w-[20rem] text-center text-[12px] leading-snug text-forest/60">{ISSUE_TEXT[s.voiceIssue]}</div>
       ) : null}
     </div>
   )

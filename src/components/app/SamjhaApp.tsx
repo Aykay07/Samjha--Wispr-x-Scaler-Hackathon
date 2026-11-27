@@ -7,7 +7,8 @@ import { AnimatePresence, motion } from "motion/react"
 import QRCode from "qrcode"
 import { ArrowLeft, ArrowRight, Check, Headphones, Mic, Play, RotateCcw, X } from "lucide-react"
 import { flow, useFlow, type FlowState } from "@/app/flow"
-import { useVoice, say, canListen } from "@/voice/speech"
+import { useVoice, say } from "@/voice/speech"
+import { ISSUE_TEXT } from "@/voice/support"
 import { FuzzyBuddy, type Mood } from "@/components/buddy/FuzzyBuddy"
 import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook"
 import { FACTS, LOAN, COST, type FactId } from "@/lib/kfs"
@@ -168,13 +169,22 @@ function OfficerScreen() {
         <input type="checkbox" checked={s.recordAudio} onChange={(e) => flow.setRecordAudio(e.target.checked)} className="size-5 accent-[#0a3323]" />
       </label>
 
+      {s.voiceIssue && s.voiceIssue !== "denied" && s.voiceIssue !== "busy" ? (
+        <div className="clay mt-4 flex gap-3 rounded-2xl p-4 text-[13px] leading-snug" role="status">
+          <span className="clay-tone mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-rose text-[13px] font-semibold" style={{ "--clay": "#d3968c" } as React.CSSProperties}>
+            !
+          </span>
+          <span>{ISSUE_TEXT[s.voiceIssue]}</span>
+        </div>
+      ) : null}
+
       <button type="button" onClick={() => void flow.beginSession()} className="clay-tone clay-press mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-forest text-[16px] font-semibold text-cream">
         Hand the phone to Sunita <ArrowRight className="size-5" />
       </button>
       <p className="mt-3 text-center text-[12px] leading-relaxed text-forest/55">
         Samjha explains the 5 key facts aloud, then she says them back in her own words. Fixed rules check every answer. Nothing is sealed until all 5 are understood.
       </p>
-      {!canListen() ? <p className="mt-2 text-center text-[12px] text-forest/70">This browser can't hear speech. Use Chrome; typing and pictures still work.</p> : null}
+
     </div>
   )
 }

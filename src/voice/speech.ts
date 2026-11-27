@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react"
 import { PACKS } from "@/lib/i18n"
 import { hindiWords, marathiWords, type Lang } from "@/lib/numbers"
+import { detectIssue, issueFromError, type VoiceIssue } from "./support"
 
 export type VoiceState = {
   speaking: boolean
@@ -173,13 +174,26 @@ type SRCtor = new () => SR
 const SRClass: SRCtor | null =
   typeof window !== "undefined" ? ((window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: SRCtor }).webkitSpeechRecognition ?? null) : null
 
-export const canListen = () => SRClass !== null
+/** Set when the speech service itself turned out to be unreachable (Brave and friends). */
+let serviceIssue: VoiceIssue | null = null
+
+/** Why voice can't work in this browser right now, or null if it can. */
+export function voiceIssue(): VoiceIssue | null {
+  if (serviceIssue) return serviceIssue
+  return detectIssue({
+    hasSR: SRClass !== null,
+    secure: typeof window === "undefined" || window.isSecureContext,
+    brave: typeof navigator !== "undefined" && "brave" in navigator,
+  })
+}
+
+export const canListen = () => voiceIssue() === null
 
 export type Heard = { alts: string[]; confidence: number; error?: string }
 
 const STOP_TAIL_MS = 320 // keep the mic open briefly after release so the last word isn't clipped
 const STOP_WATCHDOG_MS = 4000 // if the recogniser never reports back after stop(), give up cleanly
-const FATAL = new Set(["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported", "bad-grammar"])
+const FATAL = new Set(["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported", "bad-grammar", "network"])
 
 let session = 0
 let active: { stop: () => void; abort: () => void } | null = null
@@ -229,6 +243,8 @@ export function listen(lang: Lang, keepGoing: () => boolean = () => false): Prom
       if (all.length === 1) for (const a of all[0].slice(1)) if (a.transcript.trim()) alts.push(a.transcript.trim())
       if (!alts.length && interim.trim()) alts.push(interim.trim()) // some phones only ever send interim text
       const confidence = all.length ? Math.min(...all.map((f) => f[0]?.confidence ?? 0)) : 0
+      // a dead speech service won't come back on the next press: remember it so the UI stops offering the mic
+      if (!alts.length && issueFromError(error) === "service") serviceIssue = "service"
       resolve({ alts, confidence, error: alts.length ? undefined : aborted ? "aborted" : error ?? "no-speech" })
     }
 

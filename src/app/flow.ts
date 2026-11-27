@@ -17,7 +17,8 @@ import { makeQuestion, isCorrect, type Question } from "@/lib/questions"
 import { pickFromAlternatives, type Lang } from "@/lib/numbers"
 import { command, saysDontKnow, yesNo } from "@/lib/intent"
 import { buildRecord, canonical, sha256, type Attempt, type FactRecord, type SealedRecord, type Via } from "@/lib/record"
-import { abortListening, canListen, hush, listen, mic, say, stopListening, type Heard } from "@/voice/speech"
+import { abortListening, canListen, hush, listen, mic, say, stopListening, voiceIssue, type Heard } from "@/voice/speech"
+import { issueFromError, type VoiceIssue } from "@/voice/support"
 import { shuffle } from "@/lib/utils"
 import { isAndroid } from "@/lib/device"
 
@@ -53,6 +54,8 @@ export type FlowState = {
   recordAudio: boolean
   clips: Record<string, string>
   micDenied: boolean
+  /** why voice can't work in this browser right now (Brave, http, blocked mic…), or null */
+  voiceIssue: VoiceIssue | null
   showKeyboard: boolean
   lastOk: boolean | null
 }
@@ -78,6 +81,7 @@ const initial = (lang: Lang = "hi", recordAudio = !isAndroid()): FlowState => ({
   recordAudio,
   clips: {},
   micDenied: false,
+  voiceIssue: voiceIssue(),
   showKeyboard: !canListen(),
   lastOk: null,
 })
@@ -366,7 +370,9 @@ class Flow {
       return
     }
     if (!canListen()) {
-      this.patch({ showKeyboard: true })
+      // voice can't work in this browser: say why, and let her answer with pictures instead
+      this.patch({ voiceIssue: voiceIssue(), showKeyboard: true })
+      if (this.s.phase === "ask" || this.s.phase === "reexplain") void this.pictures()
       return
     }
     hush()
@@ -405,11 +411,14 @@ class Flow {
   }
 
   private onHeard(heard: Heard, via: Via, clip: string | null) {
-    if (heard.error === "not-allowed" || heard.error === "service-not-allowed") {
-      this.patch({ micDenied: true, showKeyboard: true })
-      if (this.s.phase === "ask") void this.pictures()
+    // a browser problem (Brave's blocked speech service, a blocked or busy mic) is never her being quiet
+    const issue = issueFromError(heard.error)
+    if (issue) {
+      this.patch({ voiceIssue: issue, micDenied: issue === "denied", showKeyboard: true })
+      if (this.s.phase === "ask" || this.s.phase === "reexplain") void this.pictures()
       return
     }
+    if (heard.alts.length && this.s.voiceIssue) this.patch({ voiceIssue: null, micDenied: false })
     const alts = heard.alts
     switch (this.s.phase) {
       case "intro":

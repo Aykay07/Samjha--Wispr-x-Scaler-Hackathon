@@ -47,6 +47,7 @@ export type Pack = {
     listen: string
     yourAnswer: string
     help: string
+    voiceOff: string
   }
   v: {
     loan: string
@@ -115,6 +116,7 @@ const hi: Pack = {
     listen: "सुनिए",
     yourAnswer: "आपका जवाब",
     help: "शिकायत या मदद",
+    voiceOff: "यहाँ आवाज़ नहीं सुनी जा सकती",
   },
   v: {
     loan: "लोन",
@@ -222,6 +224,7 @@ const mr: Pack = {
     listen: "ऐका",
     yourAnswer: "तुमचे उत्तर",
     help: "तक्रार किंवा मदत",
+    voiceOff: "इथे आवाज ऐकू येत नाही",
   },
   v: {
     loan: "कर्ज",
@@ -331,6 +334,7 @@ const ta: Pack = {
     listen: "கேளுங்கள்",
     yourAnswer: "உங்கள் பதில்",
     help: "புகார் அல்லது உதவி",
+    voiceOff: "இங்கே குரல் கேட்காது",
   },
   v: {
     loan: "கடன்",
@@ -438,6 +442,7 @@ const en: Pack = {
     listen: "Listen",
     yourAnswer: "Your answer",
     help: "Complaints or help",
+    voiceOff: "Voice can't be heard here",
   },
   v: {
     loan: "Loan",
