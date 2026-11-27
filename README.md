@@ -4,7 +4,7 @@
 
 **Built for _India Runs on Voice_ (Scaler × Wispr Flow), Round 2.** Team **Larping24×7**.
 
-Before a loan is signed, the borrower hears her RBI **Key Facts Statement** read aloud in her own language, then **explains it back in her own words**. Fixed rules check every answer. Only when all five facts are understood is a sealed proof of understanding created, and she keeps her own copy.
+RBI mandates that the KFS be provided in a language understood by the borrower. Your system adds a verifiable understanding check before loan acceptance, rather than treating document delivery as proof of comprehension. Before a loan is signed, the borrower hears her RBI **Key Facts Statement** read aloud in her own language, then **explains it back in her own words**. Fixed rules check every answer. Only when all five facts are understood is a sealed proof of understanding created, and she keeps her own copy.
 
 > **Try it:** run it locally (below) and open `/#/app` in **Chrome**, then allow the microphone. Hold the mic and answer the way people actually talk: *“ढाई सौ”*, *“two fifty”*, *“दोनशे पन्नास”*, *“இருநூற்று ஐம்பது”* all become ₹250.
 
