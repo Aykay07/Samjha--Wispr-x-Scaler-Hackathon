@@ -1,0 +1,341 @@
+/*
+  The voice layer, built only on what the browser already has (no keys, no server):
+  - speechSynthesis for Samjha's voice, sentence by sentence (Chrome cuts long utterances)
+  - SpeechRecognition for hers, push-to-talk, with several alternatives per utterance
+  - an optional mic meter + recorder so the officer can replay her own answers
+  Every failure has a way out: no voice → captions, no recogniser → pictures or typing.
+*/
+import { useSyncExternalStore } from "react"
+import { PACKS } from "@/lib/i18n"
+import { hindiWords, marathiWords, type Lang } from "@/lib/numbers"
+
+export type VoiceState = {
+  speaking: boolean
+  caption: string
+  listening: boolean
+  interim: string
+  level: number
+}
+
+let snap: VoiceState = { speaking: false, caption: "", listening: false, interim: "", level: 0 }
+const subs = new Set<() => void>()
+const set = (p: Partial<VoiceState>) => {
+  snap = { ...snap, ...p }
+  subs.forEach((f) => f())
+}
+export const voiceStore = {
+  get: () => snap,
+  subscribe: (fn: () => void) => {
+    subs.add(fn)
+    return () => subs.delete(fn)
+  },
+}
+export const useVoice = () => useSyncExternalStore(voiceStore.subscribe, voiceStore.get, voiceStore.get)
+
+// ---------------- speaking ----------------
+
+/** Turn ₹29,400 into words the voice will actually say well: "उनतीस हज़ार चार सौ रुपये". */
+export function speakable(text: string, lang: Lang) {
+  let out = text.replace(/(₹\s?)?(\d[\d,]*)(\.\d+)?(\s?%)?/g, (_m, cur: string | undefined, num: string, dec: string | undefined, pct: string | undefined) => {
+    const n = Number(num.replace(/,/g, "") + (dec ?? ""))
+    if (!Number.isFinite(n)) return _m
+    const whole = Number.isInteger(n)
+    if (pct) return lang === "hi" ? `${whole ? hindiWords(n) : n} प्रतिशत` : lang === "mr" ? `${n} टक्के` : lang === "ta" ? `${n} சதவீதம்` : `${n} percent`
+    const w = whole ? (lang === "hi" ? hindiWords(n) : lang === "mr" ? marathiWords(n) : String(n)) : String(n)
+    if (!cur) return w
+    return lang === "hi" || lang === "mr" ? `${w} रुपये` : lang === "ta" ? `${n} ரூபாய்` : `${n} rupees`
+  })
+  if (lang === "mr") out = out.replace(/रुपये चे/g, "रुपयांचे").replace(/रुपये चा/g, "रुपयांचा")
+  return out.replace(/'/g, "")
+}
+
+const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null
+let voices: SpeechSynthesisVoice[] = []
+const loadVoices = () => {
+  if (synth) voices = synth.getVoices()
+}
+if (synth) {
+  loadVoices()
+  synth.addEventListener?.("voiceschanged", loadVoices)
+}
+
+export function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
+  const bcp = PACKS[lang].bcp.toLowerCase()
+  const base = bcp.slice(0, 2)
+  const cands = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(base))
+  // Marathi is written in Devanagari: a Hindi voice reads it closely enough when no Marathi voice is installed.
+  if (!cands.length && lang === "mr") return voiceFor("hi")
+  if (!cands.length) return null
+  const score = (v: SpeechSynthesisVoice) => {
+    const n = v.name.toLowerCase()
+    let s = 0
+    if (v.lang.toLowerCase().replace("_", "-") === bcp) s += 4
+    if (n.includes("google")) s += 3
+    if (/natural|neural|enhanced|premium/.test(n)) s += 2
+    if (/lekha|swara|kalpana|neerja|veena|heera|vani|female/.test(n)) s += 1
+    return s
+  }
+  return cands.sort((a, b) => score(b) - score(a))[0]
+}
+
+/** Can this device speak the language aloud? (If we can't tell yet, assume yes.) */
+export function canSpeak(lang: Lang) {
+  if (!synth) return false
+  return voices.length === 0 || voiceFor(lang) !== null
+}
+
+const splitSentences = (t: string) =>
+  t
+    .split(/(?<=[।.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+let gen = 0
+
+function speakOne(display: string, lang: Lang, my: number): Promise<void> {
+  const text = speakable(display, lang)
+  const estimate = Math.max(1400, text.length * 85)
+  const voice = voiceFor(lang)
+  // No synthesiser, or this device has voices but none for the language: show the caption for as long as it would take to say.
+  if (!synth || (voices.length > 0 && !voice)) return new Promise((r) => setTimeout(r, Math.min(9000, estimate)))
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = voice?.lang ?? PACKS[lang].bcp
+    if (voice) u.voice = voice
+    u.rate = lang === "en" ? 0.95 : 0.9
+    u.pitch = 1.04
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      if (my === gen) synth.cancel()
+      finish()
+    }, estimate * 2.2 + 2500)
+    u.onend = finish
+    u.onerror = finish
+    synth.speak(u)
+    // Chrome sometimes leaves the queue paused after a cancel
+    if (synth.paused) synth.resume()
+  })
+}
+
+/** Speak a paragraph sentence by sentence. A newer say() or hush() cancels the rest. */
+export async function say(text: string, lang: Lang): Promise<boolean> {
+  const my = ++gen
+  if (synth?.speaking || synth?.pending) {
+    synth.cancel()
+    await new Promise((r) => setTimeout(r, 60))
+  }
+  set({ speaking: true })
+  for (const part of splitSentences(text)) {
+    if (my !== gen) return false
+    set({ caption: part })
+    await speakOne(part, lang, my)
+  }
+  if (my !== gen) return false
+  set({ speaking: false })
+  return true
+}
+
+export function hush() {
+  gen++
+  synth?.cancel()
+  set({ speaking: false })
+}
+
+export function setCaption(caption: string) {
+  set({ caption })
+}
+
+// ---------------- listening ----------------
+
+type SR = {
+  lang: string
+  interimResults: boolean
+  continuous: boolean
+  maxAlternatives: number
+  start(): void
+  stop(): void
+  abort(): void
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string; confidence: number }> & { isFinal: boolean }> }) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+  onspeechstart: (() => void) | null
+}
+type SRCtor = new () => SR
+const SRClass: SRCtor | null =
+  typeof window !== "undefined" ? ((window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: SRCtor }).webkitSpeechRecognition ?? null) : null
+
+export const canListen = () => SRClass !== null
+
+export type Heard = { alts: string[]; confidence: number; error?: string }
+
+let active: { rec: SR; finish: () => void } | null = null
+let pulse = 0
+
+/** Start listening. Resolves once the recogniser ends (after stopListening(), a pause, or an error). */
+export function listen(lang: Lang): Promise<Heard> {
+  if (!SRClass) return Promise.resolve({ alts: [], confidence: 0, error: "unsupported" })
+  active?.rec.abort()
+  const rec = new SRClass()
+  rec.lang = PACKS[lang].bcp
+  rec.interimResults = true
+  rec.continuous = false
+  rec.maxAlternatives = 4
+
+  let finals: Array<{ transcript: string; confidence: number }[]> = []
+  let interim = ""
+  let error: string | undefined
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (active?.rec === rec) active = null
+      set({ listening: false })
+      stopFakeMeter()
+      const top = finals.map((alts) => alts[0]?.transcript ?? "").join(" ").trim()
+      const alts: string[] = []
+      if (top) alts.push(top)
+      if (finals.length === 1) for (const a of finals[0].slice(1)) if (a.transcript.trim()) alts.push(a.transcript.trim())
+      if (!alts.length && interim.trim()) alts.push(interim.trim()) // some phones only ever send interim text
+      const confidence = finals.length ? Math.min(...finals.map((f) => f[0]?.confidence ?? 0)) : 0
+      resolve({ alts, confidence, error: alts.length ? undefined : error ?? "no-speech" })
+    }
+    rec.onresult = (e) => {
+      const fin: typeof finals = []
+      let live = ""
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i]
+        const list = Array.from({ length: res.length }, (_, k) => res[k])
+        if (res.isFinal) fin.push(list)
+        else live += list[0]?.transcript ?? ""
+      }
+      finals = fin
+      interim = (fin.map((f) => f[0]?.transcript ?? "").join(" ") + " " + live).trim()
+      pulse = 1
+      set({ interim })
+    }
+    rec.onerror = (e) => {
+      error = e.error
+    }
+    rec.onend = finish
+    active = { rec, finish }
+    set({ listening: true, interim: "" })
+    startFakeMeter()
+    try {
+      rec.start()
+    } catch {
+      finish()
+    }
+  })
+}
+
+export function stopListening() {
+  active?.rec.stop()
+}
+export function abortListening() {
+  active?.rec.abort()
+}
+
+// a gentle synthetic level when we can't read the mic directly (most phones)
+let fakeRaf = 0
+function startFakeMeter() {
+  if (mic.metering) return
+  cancelAnimationFrame(fakeRaf)
+  const t0 = performance.now()
+  const tick = () => {
+    const t = (performance.now() - t0) / 1000
+    pulse *= 0.92
+    set({ level: Math.min(1, 0.18 + 0.12 * Math.sin(t * 7) + pulse * 0.55) })
+    fakeRaf = requestAnimationFrame(tick)
+  }
+  fakeRaf = requestAnimationFrame(tick)
+}
+function stopFakeMeter() {
+  cancelAnimationFrame(fakeRaf)
+  if (!mic.metering) set({ level: 0 })
+}
+
+// ---------------- the microphone itself (desktop): real level + answer clips ----------------
+
+export const mic = {
+  stream: null as MediaStream | null,
+  ctx: null as AudioContext | null,
+  analyser: null as AnalyserNode | null,
+  recorder: null as MediaRecorder | null,
+  chunks: [] as Blob[],
+  metering: false,
+  raf: 0,
+
+  async open(): Promise<boolean> {
+    if (this.stream) return true
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      this.ctx = new AudioContext()
+      const src = this.ctx.createMediaStreamSource(this.stream)
+      this.analyser = this.ctx.createAnalyser()
+      this.analyser.fftSize = 512
+      src.connect(this.analyser)
+      return true
+    } catch {
+      this.stream = null
+      return false
+    }
+  },
+
+  startMeter() {
+    if (!this.analyser) return
+    this.metering = true
+    const buf = new Uint8Array(this.analyser.fftSize)
+    const tick = () => {
+      if (!this.analyser || !this.metering) return
+      this.analyser.getByteTimeDomainData(buf)
+      let sum = 0
+      for (const v of buf) sum += ((v - 128) / 128) ** 2
+      const rms = Math.sqrt(sum / buf.length)
+      set({ level: Math.min(1, snap.level * 0.6 + Math.min(1, rms * 5.5) * 0.4) })
+      this.raf = requestAnimationFrame(tick)
+    }
+    void this.ctx?.resume()
+    this.raf = requestAnimationFrame(tick)
+  },
+
+  stopMeter() {
+    this.metering = false
+    cancelAnimationFrame(this.raf)
+    set({ level: 0 })
+  },
+
+  startClip() {
+    if (!this.stream || typeof MediaRecorder === "undefined") return
+    try {
+      this.chunks = []
+      this.recorder = new MediaRecorder(this.stream)
+      this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data)
+      this.recorder.start()
+    } catch {
+      this.recorder = null
+    }
+  },
+
+  stopClip(): Promise<string | null> {
+    const r = this.recorder
+    if (!r || r.state === "inactive") return Promise.resolve(null)
+    return new Promise((resolve) => {
+      r.onstop = () => resolve(this.chunks.length ? URL.createObjectURL(new Blob(this.chunks, { type: r.mimeType })) : null)
+      r.stop()
+    })
+  },
+
+  close() {
+    this.stopMeter()
+    this.stream?.getTracks().forEach((t) => t.stop())
+    void this.ctx?.close()
+    this.stream = null
+    this.ctx = null
+    this.analyser = null
+  },
+}

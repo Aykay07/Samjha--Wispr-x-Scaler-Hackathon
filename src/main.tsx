@@ -1,0 +1,36 @@
+import { StrictMode, Suspense, lazy } from "react"
+import { createRoot } from "react-dom/client"
+import { HashRouter, Route, Routes } from "react-router-dom"
+import "./index.css"
+
+const Landing = lazy(() => import("./pages/Landing"))
+const AppPage = lazy(() => import("./pages/AppPage"))
+const CopyPage = lazy(() => import("./pages/CopyPage"))
+
+function Loading() {
+  return (
+    <div className="grid min-h-svh place-items-center bg-ink">
+      <div className="size-10 animate-pulse rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffe2a6,#f0961a_60%,#a85a00)]" />
+    </div>
+  )
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <HashRouter>
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/app" element={<AppPage />} />
+          <Route path="/copy" element={<CopyPage />} />
+          <Route path="*" element={<Landing />} />
+        </Routes>
+      </Suspense>
+    </HashRouter>
+  </StrictMode>,
+)
+
+// Installable and usable offline once loaded (the app itself needs no server).
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => void navigator.serviceWorker.register("./sw.js"))
+}

@@ -1,0 +1,157 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/baloo-2";
+@import "@fontsource-variable/baloo-thambi-2";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+@theme {
+  --font-sans: "Manrope Variable", "Baloo 2 Variable", "Baloo Thambi 2 Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-indic: "Baloo 2 Variable", "Baloo Thambi 2 Variable", "Manrope Variable", ui-sans-serif, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+
+  --color-ink: #07070f;
+  --color-ink-2: #0d0c1a;
+  --color-night: #141231;
+  --color-mist: #c9c6e4;
+  --color-marigold: #ffb547;
+  --color-saffron: #ff8a3d;
+  --color-rani: #ff5aa5;
+  --color-peacock: #2ad3c6;
+  --color-indigo: #7b7bff;
+  --color-leaf: #46e5a2;
+  --color-amber: #ffc95c;
+
+  /* shadcn-style semantic tokens (the critter footer reads these) */
+  --color-background: #07070f;
+  --color-foreground: #f5f3ff;
+  --color-muted-foreground: #a9a6c8;
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-primary: #ffb547;
+
+  --animate-drift: drift 22s ease-in-out infinite alternate;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-shine: shine 3.2s ease-in-out infinite;
+}
+
+@keyframes drift {
+  0% { transform: translate3d(-6%, -4%, 0) scale(1); }
+  100% { transform: translate3d(6%, 5%, 0) scale(1.15); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes shine {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  60%, 100% { transform: translateX(220%) skewX(-18deg); }
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--color-ink);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+.indic { font-family: var(--font-indic); }
+.serif { font-family: var(--font-serif); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ---------- glass / liquid glass ---------- */
+@utility glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.045) 52%, rgba(255, 255, 255, 0.08));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 30px 60px -32px rgba(0, 0, 0, 0.75);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+}
+@utility glass-strong {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07) 55%, rgba(255, 255, 255, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 0 24px rgba(255, 255, 255, 0.05),
+    0 40px 80px -36px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  backdrop-filter: blur(30px) saturate(1.8);
+}
+/* Custom classes live in the components layer so Tailwind utilities (absolute, fixed…) always win. */
+@layer components {
+  /* a moving specular highlight: the "liquid" in liquid glass */
+  .liquid { position: relative; overflow: hidden; isolation: isolate; }
+  .liquid::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(120% 80% at var(--mx, 30%) var(--my, 0%), rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+    mix-blend-mode: screen;
+    z-index: 0;
+  }
+  .liquid > * { position: relative; z-index: 1; }
+  .sheen { position: relative; overflow: hidden; }
+  .sheen::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 40%;
+    left: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    animation: shine 3.2s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+  /* ---------- aurora backdrop ---------- */
+  .aurora {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 600px at 85% -10%, rgba(123, 123, 255, 0.3), transparent 60%),
+      radial-gradient(800px 600px at -10% 35%, rgba(255, 90, 165, 0.18), transparent 60%),
+      radial-gradient(900px 700px at 50% 115%, rgba(255, 181, 71, 0.24), transparent 62%),
+      #07070f;
+  }
+  .aurora i {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.55;
+    animation: drift 22s ease-in-out infinite alternate;
+  }
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* budget phones: no blur, solid translucent fills, fewer layers */
+.lite .glass, .lite .glass-strong {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(30, 27, 58, 0.94);
+}
+.lite .aurora i { animation: none; filter: blur(40px); }
+.lite .sheen::after { display: none; }
+
+/* scrollbars inside the phone */
+.noscroll::-webkit-scrollbar { display: none; }
+.noscroll { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora i, .sheen::after { animation: none; }
+}
