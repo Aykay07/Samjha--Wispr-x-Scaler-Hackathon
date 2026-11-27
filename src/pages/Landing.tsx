@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { motion } from "motion/react"
 import QRCode from "qrcode"
 import { ArrowRight, Mic } from "lucide-react"
-import FuzzyCritterFooter, { type Critter } from "@/components/ui/fuzzy-critter-footer"
+import ConfusedCrowdFooter from "@/components/ui/confused-crowd-footer"
 import { Logo } from "@/components/app/parts"
 import { FACT_TONE, clayFor, clayStyle, headline } from "@/components/app/visuals"
 import { PhoneFrame } from "./AppPage"
@@ -38,15 +38,6 @@ const FACT_EN: Record<FactId, [string, string]> = {
   lateFee: ["If she pays late", "Charged on every late instalment."],
   earlyPayoff: ["Paying off early", "A 2% charge in the first 6 months, nothing after."],
 }
-
-const CRITTERS: Critter[] = [
-  { shape: "cloud", colors: ["#c98478", "#f6d3ca"], eyes: "pills", size: 1.1 },
-  { shape: "flower", colors: ["#839958", "#d8e2b8"], eyes: "short", size: 0.9 },
-  { shape: "cube", colors: ["#105666", "#8cc3cc"], eyes: "pills", size: 1.12 },
-  { shape: "bean", colors: ["#0a3323", "#6f8f6a"], eyes: "big", size: 0.98 },
-  { shape: "puff", colors: ["#d3968c", "#fbe3dc"], eyes: "dashes", size: 0.95 },
-  { shape: "triangle", colors: ["#a9b98a", "#eef2d9"], eyes: "short", size: 1.0 },
-]
 
 function Star({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
@@ -358,13 +349,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <FuzzyCritterFooter
+      <ConfusedCrowdFooter
         wordmark="samjha"
         name="samjha · समझा"
-        tagline="Proof of understanding, in her own voice. Built for India Runs on Voice (Scaler × Wispr Flow)."
-        critters={CRITTERS}
-        density={0.8}
-        sound={false}
+        tagline="Millions walk out of a branch not knowing what they just signed. Samjha makes sure they walk out understanding it."
         columns={[
           {
             title: "Product",
@@ -392,7 +380,6 @@ export default function Landing() {
         ]}
         legal={[{ label: "RBI KFS circular (Apr 2024)", href: "https://website.rbi.org.in/web/rbi/-/notifications/key-facts-statement-kfs-for-loans-advances", external: true }]}
         copyright="© 2026 Team Larping24×7 · demo data, no real borrower"
-        dropLabel="Drop them again"
       />
     </div>
   )

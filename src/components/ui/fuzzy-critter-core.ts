@@ -1,6 +1,6 @@
 /*
-  Shared fur-creature geometry and shaders, lifted out of fuzzy-critter-footer so the
-  footer's six critters and the app's buddy are the same family of creature.
+  Fur-creature geometry and shaders (from the fuzzy critter component), used for the
+  app's buddy.
 */
 import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"

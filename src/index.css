@@ -99,9 +99,6 @@ body {
 .ffl-root .ffl-hint:hover { color: var(--color-forest); }
 .ffl-root .ffl-glow { display: none; }
 
-/* the footer wordmark in the display face */
-.fcf-root .fcf-word { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.05em; color: var(--color-forest); }
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
