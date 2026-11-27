@@ -1,48 +1,27 @@
 import * as React from "react"
 import { Link } from "react-router-dom"
-import { motion, useScroll, useTransform } from "motion/react"
+import { motion } from "motion/react"
 import QRCode from "qrcode"
-import {
-  ArrowRight,
-  BadgeCheck,
-  Banknote,
-  Download,
-  FileCheck2,
-  Fingerprint,
-  Gauge,
-  Github,
-  Hand,
-  Languages,
-  Mic,
-  Scale,
-  ShieldCheck,
-  Smartphone,
-  Sparkles,
-  Timer,
-  Volume2,
-  WifiOff,
-} from "lucide-react"
+import { ArrowRight, Mic } from "lucide-react"
 import FuzzyCritterFooter, { type Critter } from "@/components/ui/fuzzy-critter-footer"
-import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook"
-import { Aurora, Logo } from "@/components/app/parts"
-import { FACT_TONE, FactVisual } from "@/components/app/visuals"
+import { Logo } from "@/components/app/parts"
+import { FACT_TONE, headline } from "@/components/app/visuals"
 import { PhoneFrame } from "./AppPage"
 import { pickAnswer, type Lang } from "@/lib/numbers"
 import { FACTS, LOAN, COST, type FactId } from "@/lib/kfs"
-import { PACKS } from "@/lib/i18n"
 import { canonical, copyUrl, encodeCopy, sha256, type SealedRecord } from "@/lib/record"
 import { cn, rupees } from "@/lib/utils"
 
 const GITHUB = "https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon"
 
-const reveal = {
-  initial: { opacity: 0, y: 28 },
+const up = {
+  initial: { opacity: 0, y: 16 },
   whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: "-80px" },
-  transition: { duration: 0.7, ease: [0.2, 0.8, 0.2, 1] as const },
+  viewport: { once: true, margin: "-60px" },
+  transition: { duration: 0.5, ease: [0.2, 0.8, 0.2, 1] as const },
 }
 
-/** Real outputs of the real parser, not a mock-up. */
+/** Real outputs of the real parser. */
 const SAID: Array<[string, Lang]> = [
   ["ढाई सौ", "hi"],
   ["two fifty", "en"],
@@ -50,22 +29,32 @@ const SAID: Array<[string, Lang]> = [
   ["இருநூற்று ஐம்பது", "ta"],
   ["अट्ठाईस सौ साठ", "hi"],
   ["साढ़े सात सौ", "hi"],
-  ["उनतीस हज़ार चार सौ", "hi"],
-  ["twenty eight sixty", "en"],
-  ["पाचशे रुपये", "mr"],
-  ["do sau pachaas", "hi"],
-  ["இரண்டாயிரத்து எண்ணூற்று அறுபது", "ta"],
-  ["चौंतीस हज़ार तीन सौ बीस", "hi"],
 ]
 
+const FACT_EN: Record<FactId, [string, string]> = {
+  inHand: ["In her hand", `${rupees(LOAN.amount)} loan, minus a ${rupees(LOAN.processingFee)} fee taken at the start.`],
+  monthly: ["Every month", `${LOAN.months} instalments of the same amount.`],
+  total: ["Total she pays back", `${rupees(COST)} more than she receives: the real cost of the loan.`],
+  lateFee: ["If she pays late", "Charged on every late instalment."],
+  earlyPayoff: ["Paying off early", "A 2% charge in the first 6 months, nothing after."],
+}
+
 const CRITTERS: Critter[] = [
-  { shape: "cloud", colors: ["#f0961a", "#ffe2a6"], eyes: "pills", size: 1.1 },
-  { shape: "flower", colors: ["#e2468d", "#ffc0dc"], eyes: "short", size: 0.88 },
-  { shape: "cube", colors: ["#16a89c", "#a6f5ec"], eyes: "pills", size: 1.15 },
-  { shape: "bean", colors: ["#5f5be8", "#cfcdff"], eyes: "big", size: 0.98 },
-  { shape: "triangle", colors: ["#2fbf7f", "#c4f7dd"], eyes: "short", size: 1.02 },
-  { shape: "puff", colors: ["#ff8a3d", "#ffd2a8"], eyes: "dashes", size: 0.95 },
+  { shape: "cloud", colors: ["#c98478", "#f6d3ca"], eyes: "pills", size: 1.1 },
+  { shape: "flower", colors: ["#839958", "#d8e2b8"], eyes: "short", size: 0.9 },
+  { shape: "cube", colors: ["#105666", "#8cc3cc"], eyes: "pills", size: 1.12 },
+  { shape: "bean", colors: ["#0a3323", "#6f8f6a"], eyes: "big", size: 0.98 },
+  { shape: "puff", colors: ["#d3968c", "#fbe3dc"], eyes: "dashes", size: 0.95 },
+  { shape: "triangle", colors: ["#a9b98a", "#eef2d9"], eyes: "short", size: 1.0 },
 ]
+
+function Star({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} style={style} aria-hidden="true">
+      <path d="M12 0c.7 6.4 4.9 10.8 12 12-7.1 1.2-11.3 5.6-12 12-.7-6.4-4.9-10.8-12-12C7.1 10.8 11.3 6.4 12 0z" fill="currentColor" />
+    </svg>
+  )
+}
 
 async function sampleCopyUrl() {
   const now = Date.now()
@@ -94,11 +83,10 @@ export default function Landing() {
   const [qr, setQr] = React.useState("")
   const [sample, setSample] = React.useState("")
   const [install, setInstall] = React.useState<InstallEvent | null>(null)
-  const appHref = "#/app"
 
   React.useEffect(() => {
     const base = location.href.split("#")[0]
-    void QRCode.toDataURL(base + "#/app", { margin: 1, width: 300, color: { dark: "#0b0a1a", light: "#ffffff" } }).then(setQr)
+    void QRCode.toDataURL(base + "#/app", { margin: 1, width: 300, color: { dark: "#0a3323", light: "#ffffff" } }).then(setQr)
     void sampleCopyUrl().then(setSample)
     const on = (e: Event) => {
       e.preventDefault()
@@ -108,366 +96,275 @@ export default function Landing() {
     return () => window.removeEventListener("beforeinstallprompt", on)
   }, [])
 
-  const { scrollY } = useScroll()
-  const heroY = useTransform(scrollY, [0, 600], [0, -60])
-
-  const folderSheets = React.useMemo(
-    () =>
-      FACTS.map((f) => {
-        const Icon = FACT_TONE[f].icon
-        const value: Record<FactId, string> = { inHand: rupees(LOAN.inHand), monthly: rupees(LOAN.emi), total: rupees(LOAN.total), lateFee: rupees(LOAN.lateFee), earlyPayoff: "2% → 0" }
-        const label: Record<FactId, [string, string]> = {
-          inHand: ["In her hand", `${rupees(LOAN.amount)} − ${rupees(LOAN.processingFee)} fee`],
-          monthly: ["Every month", `${LOAN.months} instalments`],
-          total: ["Total repaid", `${rupees(COST)} is the real cost`],
-          lateFee: ["Late fee", "per late instalment"],
-          earlyPayoff: ["Early payoff", "2% within 6 months"],
-        }
-        return {
-          code: "Fact 0" + (FACTS.indexOf(f) + 1),
-          title: label[f][0],
-          detail: label[f][1],
-          content: (
-            <div className="flex flex-col items-center gap-2 text-center" style={{ color: FACT_TONE[f].hex }}>
-              <Icon className="size-9" />
-              <div className="tabular text-[20px] font-extrabold text-white">{value[f]}</div>
-            </div>
-          ),
-        }
-      }),
-    [],
-  )
-
   return (
-    <div className="relative overflow-x-clip text-white">
-      <Aurora className="fixed inset-0 -z-0" />
-
+    <div className="bg-paper text-forest">
       {/* ---------------- nav ---------------- */}
-      <header className="sticky top-0 z-40">
-        <div className="mx-auto mt-3 flex max-w-6xl items-center justify-between rounded-full px-3 py-2 sm:px-4">
-          <div className="glass flex w-full items-center justify-between rounded-full py-2 pl-4 pr-2">
-            <Logo />
-            <nav className="hidden items-center gap-1 text-[13px] font-semibold text-white/70 md:flex">
-              <a href="#how" className="rounded-full px-3 py-2 hover:text-white">
-                How it works
-              </a>
-              <a href="#lenders" className="rounded-full px-3 py-2 hover:text-white">
-                For lenders
-              </a>
-              <a href="#impact" className="rounded-full px-3 py-2 hover:text-white">
-                Impact
-              </a>
-              <a href={GITHUB} target="_blank" rel="noreferrer" className="rounded-full px-3 py-2 hover:text-white">
-                GitHub
-              </a>
-            </nav>
-            <Link to="/app" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-ink">
-              Open the app <ArrowRight className="size-4" />
-            </Link>
-          </div>
+      <header className="sticky top-0 z-40 border-b border-line bg-paper/95">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+          <Logo />
+          <nav className="hidden items-center gap-7 text-[14px] text-forest/70 md:flex">
+            <a href="#facts" className="hover:text-forest">
+              The five facts
+            </a>
+            <a href="#how" className="hover:text-forest">
+              How it works
+            </a>
+            <a href="#lenders" className="hover:text-forest">
+              For lenders
+            </a>
+            <a href={GITHUB} target="_blank" rel="noreferrer" className="hover:text-forest">
+              GitHub
+            </a>
+          </nav>
+          <Link to="/app" className="flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-[14px] font-medium text-cream">
+            Open the app <ArrowRight className="size-4" />
+          </Link>
         </div>
       </header>
 
       {/* ---------------- hero ---------------- */}
-      <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 lg:grid-cols-[1.1fr_0.9fr] lg:pt-16">
-        <motion.div style={{ y: heroY }}>
-          <motion.div {...reveal} className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white/85">
-            <Sparkles className="size-3.5 text-marigold" /> India Runs on Voice · Round 2 prototype
-          </motion.div>
-          <motion.h1 {...reveal} transition={{ ...reveal.transition, delay: 0.05 }} className="mt-5 text-[42px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-[58px] lg:text-[62px]">
-            <span className="whitespace-nowrap">A thumbprint proves</span>
-            <br />
-            you were there.
-            <br />
-            <span className="serif text-[48px] font-normal italic tracking-[-0.01em] text-marigold sm:text-[66px] lg:text-[72px]">Samjha proves you understood.</span>
-          </motion.h1>
-          <motion.p {...reveal} transition={{ ...reveal.transition, delay: 0.12 }} className="mt-6 max-w-xl text-[17px] leading-relaxed text-white/75">
-            Before a loan is signed, the borrower hears her RBI Key Facts Statement in her own language, then explains it back in her own words. Fixed rules check every answer. Only then is a sealed proof of understanding created, and she keeps a copy.
-          </motion.p>
-          <motion.div {...reveal} transition={{ ...reveal.transition, delay: 0.18 }} className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/app" className="sheen relative flex h-13 items-center gap-2 overflow-hidden rounded-full bg-white px-6 py-3.5 text-[15px] font-bold text-ink shadow-[0_18px_40px_-16px_rgba(255,255,255,.6)]">
-              <Mic className="size-5" /> Try it with your voice
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 lg:grid-cols-[1.15fr_0.85fr] lg:pt-20">
+        <div>
+          <div className="mono text-[11px] text-forest/55">India Runs on Voice · Round 2</div>
+          <div className="relative mt-4 inline-block">
+            <Star className="absolute -left-6 top-2 size-5 text-rose" />
+            <h1 className="display text-[96px] font-semibold leading-[0.9] tracking-[-0.03em] sm:text-[132px]">samjha</h1>
+            <Star className="absolute -right-8 top-8 size-6 text-moss" />
+            <Star className="absolute bottom-1 right-10 size-3.5 text-teal" />
+          </div>
+          <div className="mt-3 text-[15px] text-forest/60">[ proof of understanding, in her own voice ]</div>
+
+          <p className="mt-9 max-w-xl text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[36px]">
+            A thumbprint proves you were there. <span className="text-teal">Samjha proves you understood.</span>
+          </p>
+          <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-forest/70">
+            Before a loan is signed, the borrower hears her RBI Key Facts Statement in her own language, then explains it back in her own words. Fixed rules check every answer. Only then is the record sealed, and she keeps a copy.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/app" className="flex items-center gap-2 rounded-full bg-forest px-6 py-3.5 text-[15px] font-medium text-cream">
+              <Mic className="size-4" /> Try it with your voice
             </Link>
-            <a href="#how" className="glass flex h-13 items-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold">
+            <a href="#how" className="rounded-full border border-forest/25 px-6 py-3.5 text-[15px] font-medium">
               How it works
             </a>
-          </motion.div>
-          <motion.div {...reveal} transition={{ ...reveal.transition, delay: 0.24 }} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-white/60">
-            <span className="indic text-[15px] text-white/85">हिंदी · मराठी · தமிழ் · English</span>
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="size-4 text-leaf" /> Rules decide, never AI
-            </span>
-            <span className="flex items-center gap-1.5">
-              <WifiOff className="size-4 text-peacock" /> No keys, no server
-            </span>
-          </motion.div>
-        </motion.div>
+          </div>
+          <div className="mt-6 text-[14px] text-forest/55">हिंदी · मराठी · தமிழ் · English &nbsp;·&nbsp; no keys, no server</div>
+        </div>
 
-        <motion.div initial={{ opacity: 0, y: 40, rotate: 3 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 1, ease: [0.2, 0.8, 0.2, 1] }} className="relative mx-auto hidden lg:block">
-          <div className="absolute -inset-10 rounded-full bg-[radial-gradient(circle,rgba(255,170,60,.25),transparent_65%)] blur-2xl" />
-          <PhoneFrame maxScale={0.8}>
-            <iframe title="Samjha live app" src={appHref + "?embed=1"} allow="microphone; autoplay" className="size-full border-0" />
+        <div className="mx-auto hidden lg:block">
+          <PhoneFrame maxScale={0.74}>
+            <iframe title="Samjha live app" src="#/app?embed=1" allow="microphone; autoplay" className="size-full border-0" />
           </PhoneFrame>
-          <div className="glass absolute -left-24 top-24 rounded-2xl px-4 py-3 text-[13px] shadow-xl">
-            <div className="text-white/60">She says</div>
-            <div className="indic text-[18px] font-bold">“ढाई सौ”</div>
-            <div className="text-leaf">→ ₹250 ✓</div>
-          </div>
-          <div className="glass absolute -right-16 bottom-28 rounded-2xl px-4 py-3 text-[13px] shadow-xl">
-            <div className="flex items-center gap-1.5 font-mono text-[12px] text-leaf">
-              <ShieldCheck className="size-4" /> SMJ-7F3A-91C2
-            </div>
-            <div className="text-white/60">sealed · SHA-256</div>
-          </div>
-        </motion.div>
+        </div>
       </section>
 
       {/* ---------------- what she can say ---------------- */}
-      <section className="relative border-y border-white/10 bg-white/[0.03] py-5">
-        <div className="mx-auto mb-3 max-w-6xl px-5 text-[12px] font-semibold uppercase tracking-[0.22em] text-white/45">She answers the way she talks. These are live outputs of our parser:</div>
-        <div className="relative flex overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
-          <motion.div className="flex shrink-0 gap-3 pr-3" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 40, repeat: Infinity, ease: "linear" }}>
-            {[...SAID, ...SAID].map(([t, l], i) => (
-              <div key={i} className="glass flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2">
-                <span className="indic text-[16px] font-semibold">“{t}”</span>
-                <ArrowRight className="size-4 text-white/40" />
-                <span className="tabular text-[16px] font-bold text-marigold">{rupees(pickAnswer(t, l) ?? 0)}</span>
+      <section className="border-y border-line">
+        <div className="mx-auto max-w-6xl px-5 py-12">
+          <div className="mono text-[11px] text-forest/55">She answers the way she talks · live output of our parser</div>
+          <div className="mt-6 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+            {SAID.map(([t, l]) => (
+              <div key={t} className="flex items-baseline justify-between border-b border-line py-3">
+                <span className="text-[20px] font-medium">“{t}”</span>
+                <span className="mono text-[13px] text-teal">→ {rupees(pickAnswer(t, l) ?? 0)}</span>
               </div>
             ))}
-          </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* ---------------- the problem + the folder ---------------- */}
-      <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 py-24 lg:grid-cols-[0.9fr_1.1fr]">
-        <motion.div {...reveal}>
-          <div className="text-[12px] font-semibold uppercase tracking-[0.22em] text-rani">The problem</div>
-          <h2 className="mt-3 text-[38px] font-semibold leading-[1.05] tracking-tight sm:text-[48px]">
-            Every loan comes with a Key Facts Statement. <span className="serif italic text-white/85">Almost nobody reads it.</span>
-          </h2>
-          <p className="mt-5 text-[16px] leading-relaxed text-white/70">
-            Since October 2024 the RBI requires one for every retail and MSME loan: the real yearly cost, every fee, the instalment, what happens if you're late. A fee that isn't in it can't be charged. But for a first-time borrower it's one more paper, explained in one rushed sentence, then thumbprinted.
+      {/* ---------------- the five facts ---------------- */}
+      <section id="facts" className="mx-auto grid max-w-6xl scroll-mt-20 gap-12 px-5 py-24 lg:grid-cols-[0.85fr_1.15fr]">
+        <motion.div {...up}>
+          <div className="mono text-[11px] text-forest/55">The problem</div>
+          <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">Every loan comes with a Key Facts Statement. Almost nobody reads it.</h2>
+          <p className="mt-5 text-[16px] leading-relaxed text-forest/70">
+            Since October 2024 the RBI requires one for every retail and MSME loan, and a fee that isn't in it can't be charged. For a first-time borrower it's one more paper, explained in one rushed sentence, then thumbprinted.
           </p>
-          <div className="mt-8 grid grid-cols-3 gap-3">
+          <div className="mt-9 grid grid-cols-3 gap-6 border-t border-line pt-6">
             {[
-              ["~6 crore", "microfinance borrowers, almost all women", Banknote],
-              ["1", "thumbprint on a paper she can't read", Fingerprint],
-              ["0", "proof that she understood it", FileCheck2],
-            ].map(([n, l, Icon]) => {
-              const I = Icon as typeof Banknote
-              return (
-                <div key={n as string} className="glass rounded-3xl p-4">
-                  <I className="size-5 text-marigold" />
-                  <div className="tabular mt-3 text-[28px] font-bold leading-none">{n as string}</div>
-                  <div className="mt-1.5 text-[12px] leading-snug text-white/60">{l as string}</div>
-                </div>
-              )
-            })}
-          </div>
-          <div className="mt-3 text-[11px] text-white/35">Borrower count: MFIN Micrometer, mid-2026 (as reported).</div>
-        </motion.div>
-        <motion.div {...reveal} className="relative">
-          <FrostedFolderLookbook
-            height="560px"
-            background="transparent"
-            title="Key Facts Statement"
-            subtitle={`Loan ${LOAN.id}`}
-            line={`${LOAN.borrower.name} · ${rupees(LOAN.amount)} · ${LOAN.months} months`}
-            footer="RBI format · 2024"
-            wordmark="KFS"
-            sheets={folderSheets}
-            openLabel="Open her loan file"
-            closeLabel="Close the file"
-          />
-        </motion.div>
-      </section>
-
-      {/* ---------------- how it works ---------------- */}
-      <section id="how" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
-        <motion.div {...reveal} className="max-w-2xl">
-          <div className="text-[12px] font-semibold uppercase tracking-[0.22em] text-peacock">How it works</div>
-          <h2 className="mt-3 text-[38px] font-semibold leading-[1.05] tracking-tight sm:text-[48px]">
-            Five minutes, one phone, <span className="serif italic text-marigold">her own words.</span>
-          </h2>
-        </motion.div>
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {[
-            {
-              icon: Volume2,
-              tone: "text-marigold",
-              t: "It explains, out loud",
-              d: "The five facts from her KFS, one at a time, in Hindi, Marathi, Tamil or English, each with a picture: the fee taken out, the 12-month ring, the real cost.",
-              v: <FactVisual fact="inHand" pack={PACKS.hi} />,
-            },
-            {
-              icon: Mic,
-              tone: "text-peacock",
-              t: "She says it back",
-              d: "Hold to talk, like a WhatsApp voice note. ‘ढाई सौ’, ‘two fifty’, ‘दोनशे पन्नास’ all become ₹250. Wrong? It re-explains gently and asks a fresh question. Up to three tries.",
-              v: <FactVisual fact="lateFee" pack={PACKS.hi} n={2} />,
-            },
-            {
-              icon: ShieldCheck,
-              tone: "text-leaf",
-              t: "Sealed, and hers",
-              d: "All five said back: the record is sealed with SHA-256. She scans a QR and keeps her copy, which replays in her language. The officer gets the per-fact record.",
-              v: <FactVisual fact="earlyPayoff" pack={PACKS.hi} month={4} />,
-            },
-          ].map((c, i) => (
-            <motion.div key={c.t} {...reveal} transition={{ ...reveal.transition, delay: i * 0.08 }} className="glass-strong liquid flex flex-col rounded-[30px] p-6">
-              <div className="flex items-center gap-3">
-                <div className="grid size-10 place-items-center rounded-2xl bg-white/10">
-                  <c.icon className={cn("size-5", c.tone)} />
-                </div>
-                <div className="tabular text-[13px] font-bold text-white/40">0{i + 1}</div>
+              ["~6 crore", "microfinance borrowers, almost all women"],
+              ["1", "thumbprint on a paper she can't read"],
+              ["0", "proof that she understood it"],
+            ].map(([n, l]) => (
+              <div key={n}>
+                <div className="display tabular text-[32px] font-semibold leading-none">{n}</div>
+                <div className="mt-2 text-[12px] leading-snug text-forest/60">{l}</div>
               </div>
-              <h3 className="mt-4 text-[22px] font-semibold">{c.t}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-white/65">{c.d}</p>
-              <div className="indic mt-6 rounded-3xl bg-black/20 p-4 ring-1 ring-white/10">{c.v}</div>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* ---------------- rules decide ---------------- */}
-      <section className="relative mx-auto max-w-6xl px-5 py-20">
-        <motion.div {...reveal} className="glass-strong liquid overflow-hidden rounded-[36px] p-8 sm:p-12">
-          <div className="grid gap-10 lg:grid-cols-2">
-            <div>
-              <div className="text-[12px] font-semibold uppercase tracking-[0.22em] text-leaf">The principle</div>
-              <h2 className="mt-3 text-[36px] font-semibold leading-[1.05] tracking-tight sm:text-[44px]">
-                Voice listens. <span className="serif italic text-leaf">Rules decide.</span>
-              </h2>
-              <p className="mt-5 text-[15px] leading-relaxed text-white/70">
-                Nothing about someone's money is left to a model's opinion. Speech becomes text, text becomes a number through a fixed grammar of Indian number words, and that number is checked against the regulator's own sheet. The same words always give the same verdict.
-              </p>
-              <ul className="mt-6 space-y-3 text-[14px] text-white/75">
-                {[
-                  "A mic that didn't hear her is never counted as her not understanding.",
-                  "“I didn't understand” means explain again, not a wrong answer.",
-                  "Questions change every session (2 late instalments today, 3 tomorrow), so nobody can coach her to recite.",
-                  "If the mic fails twice, she can answer by tapping a picture instead.",
-                ].map((t) => (
-                  <li key={t} className="flex gap-3">
-                    <BadgeCheck className="mt-0.5 size-5 shrink-0 text-leaf" />
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-col justify-center gap-3">
-              {[
-                ["She says", "“अगर दो किश्त देर से दूँ तो पांच सौ रुपये लगेंगे”", "indic text-[17px]"],
-                ["Heard (browser speech engine)", "अगर दो किश्त देर से दूँ तो पांच सौ रुपये लगेंगे", "indic text-[15px] text-white/70"],
-                ["Number grammar (deterministic)", "[2 → part of the question] · [500 + ‘रुपये’ → answer]", "font-mono text-[13px] text-peacock"],
-                ["Checked against her KFS", "late fee ₹250 × 2 = ₹500  ✓", "font-mono text-[13px] text-leaf"],
-              ].map(([k, v, cls], i) => (
-                <motion.div key={k} initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.15 }} className="rounded-2xl bg-black/25 p-4 ring-1 ring-white/10">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">{k}</div>
-                  <div className={cn("mt-1", cls)}>{v}</div>
-                </motion.div>
-              ))}
-            </div>
+            ))}
           </div>
+          <div className="mt-4 text-[11px] text-forest/40">Borrower count: MFIN Micrometer, mid-2026, as reported.</div>
         </motion.div>
-      </section>
 
-      {/* ---------------- for lenders ---------------- */}
-      <section id="lenders" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
-        <motion.div {...reveal} className="max-w-2xl">
-          <div className="text-[12px] font-semibold uppercase tracking-[0.22em] text-indigo">Why lenders adopt it</div>
-          <h2 className="mt-3 text-[38px] font-semibold leading-[1.05] tracking-tight sm:text-[48px]">
-            Consent infrastructure <span className="serif italic text-white/85">for Indian lending.</span>
-          </h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-white/70">The strong party pays because it protects them; the borrower is protected as a side effect. That's why it gets used.</p>
-        </motion.div>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            [Scale, "Compliance you can show", "KFS explained in a language she understands, and her acceptance on record: in her own voice."],
-            [Hand, "Fewer “I was never told”", "Disputes over fees and penalties are settled by a record both sides heard."],
-            [Gauge, "Coaching shows up", "Every answer is timed. Suspiciously perfect, instant answers across a branch stand out."],
-            [Timer, "About five minutes", "Five facts, one phone, at the moment of signing. No new hardware, no app store."],
-          ].map(([Icon, t, d], i) => {
-            const I = Icon as typeof Scale
+        <div className="flex flex-col gap-2">
+          {FACTS.map((f, i) => {
+            const tone = FACT_TONE[f]
             return (
-              <motion.div key={t as string} {...reveal} transition={{ ...reveal.transition, delay: i * 0.06 }} className="glass rounded-[28px] p-5">
-                <I className="size-6 text-indigo" />
-                <h3 className="mt-4 text-[18px] font-semibold">{t as string}</h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/60">{d as string}</p>
+              <motion.div
+                key={f}
+                {...up}
+                transition={{ ...up.transition, delay: i * 0.06 }}
+                className="rounded-[20px] px-6 py-5"
+                style={{ background: tone.bg, color: tone.fg, border: tone.border ? `1px solid ${tone.border}` : undefined }}
+              >
+                <div className="mono text-[11px]" style={{ color: tone.sub }}>
+                  0{i + 1} · {FACT_EN[f][0]}
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <span className="display tabular text-[40px] font-semibold leading-none">{headline(f)}</span>
+                  <span className="max-w-[17rem] text-[14px] leading-snug opacity-85">{FACT_EN[f][1]}</span>
+                </div>
               </motion.div>
             )
           })}
         </div>
       </section>
 
-      {/* ---------------- impact ---------------- */}
-      <section id="impact" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
-        <motion.div {...reveal} className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-          <div>
-            <div className="text-[12px] font-semibold uppercase tracking-[0.22em] text-amber">How we'll know it works</div>
-            <h2 className="mt-3 text-[38px] font-semibold leading-[1.05] tracking-tight">
-              A pilot with <span className="serif italic text-amber">500 borrowers.</span>
-            </h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-white/65">A few branches of one microfinance lender use Samjha; comparable branches don't. Then we measure the things that actually hurt borrowers.</p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+      {/* ---------------- how it works ---------------- */}
+      <section id="how" className="scroll-mt-20 border-t border-line">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <motion.h2 {...up} className="display max-w-2xl text-[44px] font-semibold leading-[1.02] tracking-tight">
+            Five minutes, one phone, her own words.
+          </motion.h2>
+          <div className="mt-14 grid gap-10 md:grid-cols-3">
             {[
-              ["80%", "can state their instalment, late fee and total 30 days after signing"],
-              ["½", "the complaints about charges “nobody told me about”"],
-              ["< 5 min", "per session, so branches keep using it"],
-            ].map(([n, d]) => (
-              <div key={n} className="glass-strong rounded-[28px] p-5">
-                <div className="tabular text-[40px] font-bold leading-none text-amber">{n}</div>
-                <p className="mt-3 text-[13px] leading-relaxed text-white/65">{d}</p>
-              </div>
+              ["It explains, out loud", "The five facts from her Key Facts Statement, one at a time, in Hindi, Marathi, Tamil or English, each with a simple picture."],
+              ["She says it back", "Hold to talk, like a WhatsApp voice note. Wrong? It explains again, gently, and asks a fresh question. Up to three tries."],
+              ["Sealed, and hers", "All five said back: the record is sealed with SHA-256. She scans a QR and keeps a copy that replays in her language."],
+            ].map(([t, d], i) => (
+              <motion.div key={t} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="border-t-2 border-forest pt-5">
+                <div className="mono text-[11px] text-forest/50">Step 0{i + 1}</div>
+                <h3 className="mt-2 text-[21px] font-semibold">{t}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-forest/70">{d}</p>
+              </motion.div>
             ))}
           </div>
-        </motion.div>
+        </div>
+      </section>
+
+      {/* ---------------- rules decide ---------------- */}
+      <section className="mx-auto max-w-6xl px-5 pb-24">
+        <div className="grid gap-12 rounded-[28px] bg-cream p-8 ring-1 ring-line sm:p-12 lg:grid-cols-2">
+          <motion.div {...up}>
+            <h2 className="display text-[40px] font-semibold leading-[1.02] tracking-tight">Voice listens. Rules decide.</h2>
+            <p className="mt-5 text-[15px] leading-relaxed text-forest/70">
+              Nothing about her money is left to a model's opinion. Speech becomes text, text becomes a number through a fixed grammar of Indian number words, and that number is checked against the regulator's own sheet.
+            </p>
+            <ul className="mt-6 space-y-3 text-[15px] leading-relaxed">
+              {[
+                "A mic that didn't hear her never counts as her not understanding.",
+                "“I didn't understand” means explain again, not a wrong answer.",
+                "Questions change every session, so nobody can coach her to recite.",
+                "If the mic fails twice, she can tap a picture instead.",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-teal" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+          <div className="flex flex-col justify-center divide-y divide-line">
+            {[
+              ["She says", "“अगर दो किश्त देर से दूँ तो पांच सौ रुपये लगेंगे”"],
+              ["Heard", "अगर दो किश्त देर से दूँ तो पांच सौ रुपये लगेंगे"],
+              ["Number grammar", "2 → part of the question · 500 + रुपये → her answer"],
+              ["Checked against her KFS", "₹250 × 2 = ₹500  ✓"],
+            ].map(([k, v], i) => (
+              <motion.div key={k} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="py-4">
+                <div className="mono text-[10px] text-forest/50">{k}</div>
+                <div className={cn("mt-1 text-[16px]", i === 3 && "font-semibold text-teal")}>{v}</div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- for lenders ---------------- */}
+      <section id="lenders" className="scroll-mt-20 border-t border-line">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <motion.div {...up} className="max-w-2xl">
+            <div className="mono text-[11px] text-forest/55">Why lenders adopt it</div>
+            <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">The lender pays because it protects them. The borrower is protected as a side effect.</h2>
+          </motion.div>
+          <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Compliance you can show", "KFS explained in her language, and her acceptance on record in her own voice."],
+              ["Fewer “I was never told”", "Fee disputes are settled by a record both sides heard."],
+              ["Coaching shows up", "Every answer is timed. Instant, perfect answers across a branch stand out."],
+              ["About five minutes", "Five facts, one phone, at the moment of signing. No new hardware."],
+            ].map(([t, d], i) => (
+              <motion.div key={t} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className="border-t border-line pt-4">
+                <h3 className="text-[17px] font-semibold">{t}</h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-forest/65">{d}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- impact ---------------- */}
+      <section className="border-t border-line">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-24 lg:grid-cols-[1fr_1.4fr]">
+          <motion.div {...up}>
+            <div className="mono text-[11px] text-forest/55">How we'll know it works</div>
+            <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">A pilot with 500 borrowers.</h2>
+            <p className="mt-4 text-[15px] leading-relaxed text-forest/65">A few branches of one microfinance lender use Samjha; comparable branches don't.</p>
+          </motion.div>
+          <div className="grid gap-8 sm:grid-cols-3">
+            {[
+              ["80%", "can state their instalment, late fee and total 30 days after signing", "text-teal"],
+              ["½", "the complaints about charges nobody explained", "text-rose"],
+              ["< 5 min", "per session, so branches keep using it", "text-moss"],
+            ].map(([n, d, c]) => (
+              <motion.div key={n} {...up}>
+                <div className={cn("display tabular text-[56px] font-semibold leading-none", c)}>{n}</div>
+                <p className="mt-3 text-[14px] leading-relaxed text-forest/65">{d}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* ---------------- get it ---------------- */}
-      <section className="relative mx-auto max-w-6xl px-5 pb-24 pt-10">
-        <motion.div {...reveal} className="glass-strong liquid grid items-center gap-8 overflow-hidden rounded-[40px] p-8 sm:p-12 lg:grid-cols-[1.3fr_0.7fr]">
+      <section className="mx-auto max-w-6xl px-5 pb-24">
+        <div className="grid items-center gap-10 rounded-[28px] bg-forest p-8 text-cream sm:p-12 lg:grid-cols-[1.4fr_0.6fr]">
           <div>
-            <h2 className="text-[40px] font-semibold leading-[1.02] tracking-tight sm:text-[54px]">
-              Hand her the phone. <span className="serif italic text-marigold">Hear her explain it back.</span>
-            </h2>
+            <h2 className="display text-[46px] font-semibold leading-[1] tracking-tight sm:text-[56px]">Hand her the phone.</h2>
+            <p className="mt-3 text-[16px] text-cream/70">Installable on Android: open it in Chrome and choose “Add to Home screen”.</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/app" className="flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-[15px] font-bold text-ink">
-                <Smartphone className="size-5" /> Open the app
+              <Link to="/app" className="rounded-full bg-cream px-6 py-3.5 text-[15px] font-medium text-forest">
+                Open the app
               </Link>
               {install ? (
-                <button type="button" onClick={() => void install.prompt()} className="glass flex items-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold">
-                  <Download className="size-5" /> Install
+                <button type="button" onClick={() => void install.prompt()} className="rounded-full border border-cream/30 px-6 py-3.5 text-[15px] font-medium">
+                  Install
                 </button>
               ) : null}
               {sample ? (
-                <a href={sample} className="glass flex items-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold">
-                  <FileCheck2 className="size-5" /> See a borrower's copy
+                <a href={sample} className="rounded-full border border-cream/30 px-6 py-3.5 text-[15px] font-medium">
+                  See a borrower's copy
                 </a>
               ) : null}
-              <a href={GITHUB} target="_blank" rel="noreferrer" className="glass flex items-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold">
-                <Github className="size-5" /> Code
+              <a href={GITHUB} target="_blank" rel="noreferrer" className="rounded-full border border-cream/30 px-6 py-3.5 text-[15px] font-medium">
+                Code
               </a>
-            </div>
-            <div className="mt-6 flex items-center gap-2 text-[13px] text-white/55">
-              <Languages className="size-4" /> Works as an installable app on Android: open it in Chrome and “Add to Home screen”.
             </div>
           </div>
           <div className="mx-auto text-center">
-            <div className="rounded-3xl bg-white p-3">{qr ? <img src={qr} alt="QR code to open Samjha on a phone" className="size-44" /> : <div className="size-44" />}</div>
-            <div className="mt-3 text-[13px] text-white/60">Scan to open on a phone</div>
+            <div className="rounded-2xl bg-white p-3">{qr ? <img src={qr} alt="QR code to open Samjha on a phone" className="size-40" /> : <div className="size-40" />}</div>
+            <div className="mt-3 text-[13px] text-cream/60">Scan to open on a phone</div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       <FuzzyCritterFooter
-        className="relative"
         wordmark="samjha"
-        name="Samjha · समझा"
+        name="samjha · समझा"
         tagline="Proof of understanding, in her own voice. Built for India Runs on Voice (Scaler × Wispr Flow)."
         critters={CRITTERS}
         density={0.8}
+        sound={false}
         columns={[
           {
             title: "Product",
@@ -482,7 +379,7 @@ export default function Landing() {
             links: [
               { label: "India Runs on Voice", href: "https://hackos.scaler.com/wispr/", external: true },
               { label: "Scaler × Wispr Flow", href: "https://wisprflow.ai", external: true },
-              { label: "Round 2 · Nov 2026", href: "#impact" },
+              { label: "Round 2 · Nov 2026", href: "#how" },
             ],
           },
           {
@@ -490,7 +387,6 @@ export default function Landing() {
             links: [
               { label: "Larping24×7", href: GITHUB, external: true },
               { label: "GitHub", href: GITHUB, external: true },
-              { label: "Built by voice", href: "#how" },
             ],
           },
         ]}

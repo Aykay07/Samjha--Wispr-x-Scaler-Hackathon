@@ -69,7 +69,9 @@ flowchart LR
 | `src/components/ui/frosted-folder-lookbook.tsx` | The KFS as a frosted plastic folder that opens into the five fact cards. |
 | `src/components/ui/fuzzy-critter-footer.tsx` | The website footer's critter family. |
 
-**No API keys, no backend.** Speech runs on the browser's own engines; the app is a static site and an installable PWA that works offline once loaded. **Lite mode** (automatic on low-memory phones, or `?lite=1`) drops blur-heavy glass and thins the fur for budget Android devices.
+**Design.** A flat, light palette with one colour per fact (dark green, moss, beige, rosy brown, midnight green): the five facts are literally the five swatches. Rounded display type (Fredoka, Baloo for Indic scripts) for the big words; plain Inter, Mukta and Hind Madurai for everything people read for meaning; IBM Plex Mono for small labels.
+
+**No API keys, no backend.** Speech runs on the browser's own engines; the app is a static site and an installable PWA that works offline once loaded. **Lite mode** (automatic on low-memory phones, or `?lite=1`) thins the fur and lowers the render resolution for budget Android devices.
 
 The language packs were reviewed for natural, spoken phrasing: Tamil is rewritten in everyday spoken Tamil, Marathi is native-reviewed.
 

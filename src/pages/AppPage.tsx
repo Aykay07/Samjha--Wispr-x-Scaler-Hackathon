@@ -1,11 +1,10 @@
 import * as React from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { BatteryFull, Chrome, Mic, Signal, Wifi } from "lucide-react"
+import { BatteryFull, Signal, Wifi } from "lucide-react"
 import { SamjhaApp } from "@/components/app/SamjhaApp"
 import { OfficerSummary } from "@/components/app/OfficerSummary"
-import { Aurora, Logo } from "@/components/app/parts"
+import { Logo } from "@/components/app/parts"
 import { prefersLite } from "@/lib/device"
-import { cn } from "@/lib/utils"
 
 function useIsPhone() {
   const q = "(max-width: 640px)"
@@ -39,12 +38,12 @@ export function PhoneFrame({ children, maxScale = 1, reserve = 40 }: { children:
     <div style={{ width: FRAME_W * scale, height: FRAME_H * scale }} className="relative shrink-0">
       <div
         style={{ width: FRAME_W, height: FRAME_H, transform: `scale(${scale})`, transformOrigin: "top left" }}
-        className="absolute left-0 top-0 rounded-[62px] bg-gradient-to-b from-[#26243a] to-[#0d0c16] p-[11px] shadow-[0_0_0_1.5px_rgba(255,255,255,.14),0_0_0_9px_rgba(0,0,0,.35),0_80px_140px_-50px_rgba(0,0,0,.95)]"
+        className="absolute left-0 top-0 rounded-[62px] bg-forest p-[11px] shadow-[0_40px_80px_-40px_rgba(10,51,35,.55)]"
       >
-        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[52px] bg-ink">
-          <div className="relative z-30 flex h-[46px] shrink-0 items-center justify-between px-8 pt-1 text-[14px] font-semibold">
+        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[52px] bg-paper">
+          <div className="relative z-30 flex h-[46px] shrink-0 items-center justify-between px-8 pt-1 text-[14px] font-semibold text-forest">
             <span className="tabular">{time.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: false })}</span>
-            <span className="flex items-center gap-1.5 text-white/90">
+            <span className="flex items-center gap-1.5">
               <Signal className="size-4" />
               <Wifi className="size-4" />
               <BatteryFull className="size-5" />
@@ -52,7 +51,7 @@ export function PhoneFrame({ children, maxScale = 1, reserve = 40 }: { children:
           </div>
           <div className="absolute left-1/2 top-[11px] z-40 h-[30px] w-[118px] -translate-x-1/2 rounded-full bg-black" />
           <div className="relative min-h-0 flex-1">{children}</div>
-          <div className="pointer-events-none absolute bottom-2 left-1/2 z-40 h-[5px] w-[130px] -translate-x-1/2 rounded-full bg-white/70" />
+          <div className="pointer-events-none absolute bottom-2 left-1/2 z-40 h-[5px] w-[130px] -translate-x-1/2 rounded-full bg-forest/60" />
         </div>
       </div>
     </div>
@@ -67,69 +66,59 @@ export default function AppPage() {
 
   if (embed || phone) {
     return (
-      <div className="fixed inset-0 bg-ink" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="fixed inset-0 bg-paper" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
         <SamjhaApp lite={lite} />
       </div>
     )
   }
 
   return (
-    <div className={cn("relative min-h-svh overflow-hidden text-white", lite && "lite")}>
-      <Aurora className="fixed inset-0" />
-      <header className="relative z-20 mx-auto flex max-w-[1320px] items-center justify-between px-6 pt-5">
+    <div className="min-h-svh bg-paper text-forest">
+      <header className="mx-auto flex max-w-[1320px] items-center justify-between px-6 pt-5">
         <Link to="/">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-2 text-[13px] font-semibold">
-          <Link to="/" className="rounded-full px-3 py-2 text-white/70 hover:text-white">
+        <nav className="flex items-center gap-1 text-[14px]">
+          <Link to="/" className="rounded-full px-3 py-2 text-forest/65 hover:text-forest">
             Website
           </Link>
-          <a href="https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon" target="_blank" rel="noreferrer" className="glass rounded-full px-4 py-2">
+          <a href="https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon" target="_blank" rel="noreferrer" className="rounded-full border border-line px-4 py-2 font-medium">
             GitHub
           </a>
         </nav>
       </header>
-      <main className="relative z-10 mx-auto flex max-w-[1320px] items-center justify-center gap-10 px-6 pb-6 pt-2">
-        <aside className="hidden w-[300px] shrink-0 xl:block">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-marigold">Live prototype</div>
-          <h1 className="mt-3 text-[34px] font-semibold leading-[1.05] tracking-tight">
-            The borrower's phone,
-            <br />
-            <span className="serif text-[38px] italic text-white/90">running for real.</span>
-          </h1>
-          <ol className="mt-6 space-y-3 text-[14px] text-white/75">
+      <main className="mx-auto flex max-w-[1320px] items-center justify-center gap-12 px-6 pb-6 pt-2">
+        <aside className="hidden w-[290px] shrink-0 xl:block">
+          <div className="mono text-[11px] text-forest/55">Live prototype</div>
+          <h1 className="display mt-3 text-[36px] font-semibold leading-[1.05] tracking-tight">The borrower's phone, running for real.</h1>
+          <ol className="mt-7 space-y-4 text-[14px] leading-relaxed text-forest/75">
             {[
               "Pick her language and hand the phone over.",
               "Samjha explains five facts from her Key Facts Statement, out loud.",
               "Hold the mic and answer in your own words: “ढाई सौ”, “two fifty”, “दोनशे पन्नास”.",
-              "Get one wrong on purpose. Watch it re-explain, gently.",
+              "Get one wrong on purpose and watch it re-explain.",
               "All five right: the record is sealed and her copy is a QR.",
             ].map((t, i) => (
               <li key={i} className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/10 text-[12px] font-bold">{i + 1}</span>
+                <span className="mono pt-0.5 text-[11px] text-forest/45">0{i + 1}</span>
                 <span>{t}</span>
               </li>
             ))}
           </ol>
-          <div className="glass mt-6 flex items-start gap-3 rounded-2xl p-3 text-[12px] text-white/70">
-            <Chrome className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Best in Chrome. Allow the microphone when asked <Mic className="inline size-3.5" />. No keys, no server: speech runs on the browser's own engines.
-            </span>
-          </div>
+          <p className="mt-7 border-t border-line pt-4 text-[12px] leading-relaxed text-forest/55">Best in Chrome. Allow the microphone when asked. No keys, no server: speech runs on the browser's own engines.</p>
         </aside>
 
         <PhoneFrame reserve={96}>
           <SamjhaApp lite={lite} />
         </PhoneFrame>
 
-        <aside className="hidden w-[350px] shrink-0 lg:block">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-peacock">What the lender sees · live</div>
-          <div className="glass-strong mt-3 rounded-[28px] p-5">
+        <aside className="hidden w-[340px] shrink-0 lg:block">
+          <div className="mono text-[11px] text-forest/55">What the lender sees · live</div>
+          <div className="card mt-3 rounded-[24px] p-5">
             <OfficerSummary />
           </div>
-          <p className="mt-4 text-[12px] leading-relaxed text-white/55">
-            Right or wrong is decided by fixed rules against the RBI Key Facts Statement, never by an AI. A mic that didn't hear her is never counted as her not understanding. The sealed record is SHA-256 hashed; her copy travels inside the QR, no server needed.
+          <p className="mt-4 text-[12px] leading-relaxed text-forest/55">
+            Right or wrong is decided by fixed rules against the RBI Key Facts Statement, never by an AI. A mic that didn't hear her is never counted as her not understanding. The record is SHA-256 sealed; her copy travels inside the QR.
           </p>
         </aside>
       </main>

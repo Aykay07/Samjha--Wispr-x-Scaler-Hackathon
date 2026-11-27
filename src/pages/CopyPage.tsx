@@ -4,14 +4,13 @@
 */
 import * as React from "react"
 import { useSearchParams } from "react-router-dom"
-import { motion } from "motion/react"
-import { Phone, Play, ShieldAlert, ShieldCheck, Volume2 } from "lucide-react"
+import { Phone, Play, ShieldAlert, ShieldCheck } from "lucide-react"
 import { decodeCopy, sealCode, verify, type SealedRecord } from "@/lib/record"
 import { PACKS } from "@/lib/i18n"
 import { FACTS, LOAN } from "@/lib/kfs"
-import { FACT_TONE, FactVisual } from "@/components/app/visuals"
-import { Aurora, Logo } from "@/components/app/parts"
-import { say, useVoice } from "@/voice/speech"
+import { FactSwatch } from "@/components/app/visuals"
+import { Logo } from "@/components/app/parts"
+import { say } from "@/voice/speech"
 import { cn, rupees } from "@/lib/utils"
 
 export default function CopyPage() {
@@ -19,7 +18,6 @@ export default function CopyPage() {
   const data = params.get("d") ?? ""
   const parsed = React.useMemo(() => decodeCopy(data), [data])
   const [ok, setOk] = React.useState<boolean | null>(null)
-  const v = useVoice()
 
   React.useEffect(() => {
     if (parsed) void verify(parsed.r, parsed.h).then(setOk)
@@ -27,10 +25,9 @@ export default function CopyPage() {
 
   if (!parsed) {
     return (
-      <div className="relative grid min-h-svh place-items-center p-6 text-center text-white">
-        <Aurora className="fixed inset-0" />
-        <div className="glass relative rounded-3xl p-6">
-          <ShieldAlert className="mx-auto size-10 text-amber" />
+      <div className="grid min-h-svh place-items-center bg-paper p-6 text-center text-forest">
+        <div className="card rounded-3xl p-6">
+          <ShieldAlert className="mx-auto size-9 text-rose" />
           <p className="mt-3 text-[16px]">This copy link is incomplete. Scan the QR code again.</p>
         </div>
       </div>
@@ -42,72 +39,60 @@ export default function CopyPage() {
   const playAll = () => void say([pack.say.copyIntro, ...FACTS.map((f) => pack.facts[f].explain)].join(" "), r.lang)
 
   return (
-    <div className={cn("relative min-h-svh text-white", pack.font !== "latin" && "indic")}>
-      <Aurora className="fixed inset-0" />
-      <div className="relative mx-auto max-w-md px-5 pb-12 pt-6">
+    <div className="min-h-svh bg-paper text-forest">
+      <div className="mx-auto max-w-md px-5 pb-12 pt-6">
         <div className="flex items-center justify-between">
           <Logo />
-          <div className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 font-sans text-[12px] font-semibold ring-1", ok === false ? "bg-rani/15 text-rani ring-rani/30" : "bg-leaf/12 text-leaf ring-leaf/30")}>
+          <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold", ok === false ? "bg-rose/40" : "bg-moss/35")}>
             {ok === false ? <ShieldAlert className="size-4" /> : <ShieldCheck className="size-4" />}
             {ok === false ? "Seal mismatch" : pack.ui.verified}
-          </div>
+          </span>
         </div>
 
-        <h1 className="mt-6 text-[30px] font-extrabold leading-tight">{pack.ui.yourCopyTitle}</h1>
-        <p className="mt-1 font-sans text-[13px] text-white/60">
+        <h1 className="display mt-7 text-[32px] font-semibold leading-tight">{pack.ui.yourCopyTitle}</h1>
+        <p className="mt-1 text-[13px] text-forest/60">
           {r.borrower} · {r.loan} · {new Date(r.sealed).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
         </p>
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.97 }}
-          onClick={playAll}
-          className="sheen relative mt-5 flex h-16 w-full items-center justify-center gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-marigold to-saffron text-[20px] font-extrabold text-ink"
-        >
-          {v.speaking ? <Volume2 className="size-7" /> : <Play className="size-7 fill-ink" />} {pack.ui.listen}
-        </motion.button>
+        <button type="button" onClick={playAll} className="mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-forest text-[19px] font-semibold text-cream active:scale-[0.99]">
+          <Play className="size-6 fill-cream" /> {pack.ui.listen}
+        </button>
 
-        <div className="mt-5 space-y-3">
+        <div className="mt-6 space-y-3">
           {FACTS.map((f, i) => {
             const rec = r.facts.find((x) => x.f === f)
-            const tone = FACT_TONE[f]
-            const Icon = tone.icon
             return (
-              <motion.div key={f} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * i }} className="glass rounded-[26px] p-4">
-                <div className="flex items-center gap-3">
-                  <div className={cn("grid size-10 place-items-center rounded-2xl", tone.bg)}>
-                    <Icon className={cn("size-5", tone.text)} />
-                  </div>
-                  <div className="min-w-0 flex-1 text-[18px] font-bold leading-tight">{pack.facts[f].title}</div>
-                  <button type="button" onClick={() => void say(pack.facts[f].explain, r.lang)} className="grid size-10 place-items-center rounded-full bg-white/12" aria-label={pack.ui.listen}>
-                    <Play className="size-4 fill-white" />
-                  </button>
-                </div>
-                <div className="mt-3">
-                  <FactVisual fact={f} pack={pack} n={f === "lateFee" ? 2 : undefined} compact />
-                </div>
+              <div key={f} className="relative">
+                <FactSwatch fact={f} pack={pack} index={i} n={f === "lateFee" ? 2 : undefined} />
+                <button
+                  type="button"
+                  onClick={() => void say(pack.facts[f].explain, r.lang)}
+                  className="absolute right-4 top-12 grid size-10 place-items-center rounded-full bg-cream/90 text-forest"
+                  aria-label={pack.ui.listen}
+                >
+                  <Play className="size-4 fill-forest" />
+                </button>
                 {rec ? (
-                  <div className="mt-3 rounded-2xl bg-leaf/10 px-3 py-2 text-[14px] ring-1 ring-leaf/25">
-                    <span className="text-white/60">{pack.ui.yourAnswer}: </span>
-                    <span className="font-bold text-leaf">“{rec.heard}”</span>
-                    {typeof rec.val === "number" ? <span className="text-white/50"> = {rupees(rec.val)}</span> : null}
+                  <div className="mt-1.5 px-2 text-[14px] text-forest/75">
+                    {pack.ui.yourAnswer}: <span className="font-semibold text-forest">“{rec.heard}”</span>
+                    {typeof rec.val === "number" ? <span className="text-forest/50"> = {rupees(rec.val)}</span> : null}
                   </div>
                 ) : null}
-              </motion.div>
+              </div>
             )
           })}
         </div>
 
-        <div className="glass mt-5 rounded-3xl p-4 font-sans">
+        <div className="card mt-6 rounded-3xl p-4">
           <div className="flex items-center gap-2 text-[14px] font-semibold">
-            <Phone className="size-4 text-peacock" /> {pack.ui.help}
+            <Phone className="size-4 text-teal" /> {pack.ui.help}
           </div>
-          <div className="mt-1 text-[13px] text-white/65">
+          <div className="mt-1 text-[13px] text-forest/65">
             {LOAN.lender}: {LOAN.grievance}
           </div>
-          <div className="mt-1 text-[12px] text-white/45">A fee that isn't in your Key Facts Statement cannot be charged (RBI, Oct 2024).</div>
+          <div className="mt-1 text-[12px] text-forest/50">A fee that isn't in your Key Facts Statement cannot be charged (RBI, Oct 2024).</div>
         </div>
-        <div className="mt-4 text-center font-mono text-[11px] tracking-wide text-white/40">{sealCode(parsed.h)}</div>
+        <div className="mono mt-4 text-center text-[10px] text-forest/40">{sealCode(parsed.h)}</div>
       </div>
     </div>
   )

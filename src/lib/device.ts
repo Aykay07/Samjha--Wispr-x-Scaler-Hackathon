@@ -1,6 +1,6 @@
 /*
-  Budget Android phones are the real target device. "Lite" mode drops the blur-heavy glass
-  and thins the fur so the experience stays smooth; it's chosen automatically and can be
+  Budget Android phones are the real target device. "Lite" mode thins the fur and lowers the
+  render resolution so the experience stays smooth; it's chosen automatically and can be
   forced with ?lite=1 (or turned off with ?lite=0).
 */
 type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }

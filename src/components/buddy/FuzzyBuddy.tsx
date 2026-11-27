@@ -24,7 +24,7 @@ type Props = {
   className?: string
 }
 
-export function FuzzyBuddy({ mood, level = 0, shape = "cloud", colors = ["#f0961a", "#ffe2a6"], eyes = "pills", lite = false, strands, className }: Props) {
+export function FuzzyBuddy({ mood, level = 0, shape = "cloud", colors = ["#c98478", "#f6d3ca"], eyes = "pills", lite = false, strands, className }: Props) {
   const host = React.useRef<HTMLDivElement>(null)
   const live = React.useRef({ mood, level })
   live.current.mood = mood
@@ -148,8 +148,8 @@ export function FuzzyBuddy({ mood, level = 0, shape = "cloud", colors = ["#f0961
       const x = c.getContext("2d")
       if (x) {
         const g = x.createRadialGradient(32, 32, 2, 32, 32, 32)
-        g.addColorStop(0, "rgba(0,0,0,0.55)")
-        g.addColorStop(0.55, "rgba(0,0,0,0.18)")
+        g.addColorStop(0, "rgba(10,51,35,0.32)")
+        g.addColorStop(0.55, "rgba(10,51,35,0.1)")
         g.addColorStop(1, "rgba(0,0,0,0)")
         x.fillStyle = g
         x.fillRect(0, 0, 64, 64)
@@ -347,8 +347,7 @@ function CssBuddy({ mood, colors }: { mood: Mood; colors: [string, string] }) {
       <div
         className={cn("relative aspect-square w-[58%] rounded-full transition-transform duration-500", anim)}
         style={{
-          background: `radial-gradient(circle at 35% 30%, ${colors[1]}, ${colors[0]} 62%, #a85a00)`,
-          boxShadow: `0 0 0 10px ${colors[0]}33, 0 24px 40px -18px rgba(0,0,0,.7)`,
+          background: colors[0],
           transform: mood === "listen" ? "scale(1.06)" : undefined,
         }}
       >
