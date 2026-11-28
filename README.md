@@ -5,9 +5,11 @@
 
 **Built for _India Runs on Voice_ (Scaler × Wispr Flow), Round 2.** Team **Larping24×7**.
 
+[![docker compose up](https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon/actions/workflows/docker-compose.yml/badge.svg)](https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon/actions/workflows/docker-compose.yml)
+
 RBI mandates that the KFS be provided in a language understood by the borrower. Samjha adds a verifiable understanding check before loan acceptance, rather than treating document delivery as proof of comprehension. Before a loan is signed, the borrower hears her RBI **Key Facts Statement** read aloud in her own language, then **explains it back in her own words**. Fixed rules check every answer. Only when all five facts are understood does it go on record, and she keeps her own copy.
 
-> **Try it:** run it locally (below) and open `/#/app` in **Chrome**, then allow the microphone. The officer screen takes any loan: type its numbers or hold the mic and read it out (*“तीस हज़ार का लोन, छह सौ फीस, बारह महीने…”*). Then answer the way people actually talk: *“ढाई सौ”*, *“two fifty”*, *“दोनशे पन्नास”*, *“இருநூற்று ஐம்பது”* all become ₹250.
+> **Try it:** `docker compose up`, then open **http://localhost:8080** in **Chrome** and allow the microphone. The officer screen takes any loan: type its numbers or hold the mic and read it out (*“तीस हज़ार का लोन, छह सौ फीस, बारह महीने…”*). Then answer the way people actually talk: *“ढाई सौ”*, *“two fifty”*, *“दोनशे पन्नास”*, *“இருநூற்று ஐம்பது”* all become ₹250.
 
 ---
 
@@ -91,6 +93,18 @@ The language packs were reviewed for natural, spoken phrasing: Tamil is rewritte
 
 ## Run it
 
+### One command (Docker)
+
+```bash
+docker compose up
+```
+
+That's all: no keys, no `.env`, no database. It builds the app and serves it on **http://localhost:8080**; open that in **Chrome** and allow the microphone (`localhost` counts as a secure origin, so the mic and speech work). The terminal prints the address once it's up. Port 8080 taken? `SAMJHA_PORT=9090 docker compose up`.
+
+`/` is the website, `/#/app` is the officer and borrower app, `/#/copy?d=…` is her copy. A GitHub Actions check runs `docker compose up` from a fresh clone on Intel and ARM Linux on every push.
+
+### Without Docker
+
 Requires Node 20+.
 
 ```bash
@@ -100,8 +114,6 @@ npm install
 ```bash
 npm run dev
 ```
-
-Open the printed URL: `/` is the website, `/#/app` is the officer and borrower app, `/#/copy?d=…` is her copy.
 
 ```bash
 npm test

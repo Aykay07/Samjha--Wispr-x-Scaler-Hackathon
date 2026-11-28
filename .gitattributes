@@ -1,0 +1,6 @@
+# Keep the Docker files with Unix line endings, even on a Windows checkout,
+# so `docker compose up` works the same everywhere.
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+docker/** text eol=lf
+*.sh text eol=lf

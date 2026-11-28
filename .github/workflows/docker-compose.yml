@@ -1,0 +1,59 @@
+name: docker compose up
+
+# The judges' check, on every push: a fresh clone, `docker compose up`, and the app must answer.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Tests, types and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  compose:
+    name: docker compose up (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose up, nothing else
+        run: docker compose up --detach --wait --wait-timeout 600
+      - name: The app answers on http://localhost:8080
+        run: |
+          set -eux
+          curl -fsS http://localhost:8080/ -o index.html
+          grep -q 'id="root"' index.html
+          js=$(grep -o 'assets/index-[^"]*\.js' index.html | head -n 1)
+          css=$(grep -o 'assets/index-[^"]*\.css' index.html | head -n 1)
+          curl -fsS "http://localhost:8080/$js" -o /dev/null
+          curl -fsS "http://localhost:8080/$css" -o /dev/null
+          curl -fsS http://localhost:8080/manifest.webmanifest | grep -q Samjha
+          curl -fsS http://localhost:8080/sw.js -o /dev/null
+          curl -fsSI http://localhost:8080/sw.js | grep -qi 'cache-control: no-cache'
+      - name: Logs
+        if: always()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down
