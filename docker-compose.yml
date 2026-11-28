@@ -6,7 +6,6 @@
 services:
   samjha:
     build: .
-    image: samjha:local
     ports:
       - "${SAMJHA_PORT:-8080}:80"
     environment:
