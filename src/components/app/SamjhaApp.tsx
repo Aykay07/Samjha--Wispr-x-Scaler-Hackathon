@@ -122,7 +122,6 @@ function HandoverScreen({ s, pack }: { s: FlowState; pack: Pack }) {
 // ---------------- consent ----------------
 
 function ConsentScreen({ s, pack }: { s: FlowState; pack: Pack }) {
-  const v = useVoice()
   const keep = s.recordAudio && mic.stream !== null
   return (
     <div className="flex h-full flex-col px-5 pb-7">
@@ -130,14 +129,9 @@ function ConsentScreen({ s, pack }: { s: FlowState; pack: Pack }) {
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
         <div className="display text-[30px] font-semibold leading-tight">{pack.ui.consentTitle}</div>
         <p className="mt-3 max-w-[18rem] text-[16px] leading-snug text-forest/80">{pack.ui.consentBody(keep)}</p>
-        <div className="mt-4 h-6 text-[14px] font-medium text-forest/70">
-          {v.listening ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Mic className="size-4 text-rose" /> {pack.ui.listening}
-            </span>
-          ) : null}
-        </div>
       </div>
+      {/* she can say हाँ / नहीं (Samjha listens on its own after asking), hold the mic, or tap */}
+      <MicButton size={72} className="mb-3" />
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={() => flow.consentAnswer(true)} className="clay-tone clay-press flex h-16 items-center justify-center gap-2 rounded-2xl bg-moss text-[21px] font-semibold text-forest" style={{ "--clay": "#839958" } as React.CSSProperties}>
           <Check className="size-6" strokeWidth={2.6} /> {pack.ui.yes}
