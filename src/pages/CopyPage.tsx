@@ -1,13 +1,14 @@
 /*
-  Her copy. Opened from the QR on her own phone: the five facts in her language, her own
-  answers, a play button on everything, and the seal re-checked right here on the device.
+  Her copy. Opened from the QR on her own phone: the five facts of her loan in her language,
+  rebuilt from the record alone, her own answers, a play button on everything, and the
+  integrity code re-checked right here on the device.
 */
 import * as React from "react"
 import { useSearchParams } from "react-router-dom"
 import { Phone, Play, ShieldAlert, ShieldCheck } from "lucide-react"
-import { decodeCopy, sealCode, verify, type SealedRecord } from "@/lib/record"
+import { decodeCopy, loanFromRecord, sealCode, verify, type SealedRecord } from "@/lib/record"
 import { PACKS } from "@/lib/i18n"
-import { FACTS, LOAN } from "@/lib/kfs"
+import { FACTS, terms } from "@/lib/kfs"
 import { FactSwatch } from "@/components/app/visuals"
 import { Logo } from "@/components/app/parts"
 import { say } from "@/voice/speech"
@@ -27,8 +28,8 @@ export default function CopyPage() {
     return (
       <div className="grid min-h-svh place-items-center bg-paper p-6 text-center text-forest">
         <div className="card rounded-3xl p-6">
-          <ShieldAlert className="mx-auto size-9 text-rose" />
-          <p className="mt-3 text-[16px]">This copy link is incomplete. Scan the QR code again.</p>
+          <ShieldAlert className="mx-auto size-9 text-haldi" />
+          <p className="mt-3 text-[16px]">This copy link is incomplete or from an older version. Scan the QR code again.</p>
         </div>
       </div>
     )
@@ -36,22 +37,24 @@ export default function CopyPage() {
 
   const r: SealedRecord = parsed.r
   const pack = PACKS[r.lang]
-  const playAll = () => void say([pack.say.copyIntro, ...FACTS.map((f) => pack.facts[f].explain)].join(" "), r.lang)
+  const t = terms(loanFromRecord(r))
+  const fx = pack.facts(t)
+  const playAll = () => void say([pack.say.copyIntro, ...FACTS.map((f) => fx[f].explain)].join(" "), r.lang)
 
   return (
     <div className="min-h-svh bg-paper text-forest">
       <div className="mx-auto max-w-md px-5 pb-12 pt-6">
         <div className="flex items-center justify-between">
           <Logo />
-          <span className={cn("clay flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold", ok === false ? "text-[#8a3b30]" : "text-forest")}>
+          <span className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold", ok === false ? "border-haldi text-[#8a3b30]" : "border-line text-forest")}>
             {ok === false ? <ShieldAlert className="size-4" /> : <ShieldCheck className="size-4" />}
-            {ok === false ? "Seal mismatch" : pack.ui.verified}
+            {ok === false ? "Code doesn't match" : pack.ui.verified}
           </span>
         </div>
 
         <h1 className="display mt-7 text-[32px] font-semibold leading-tight">{pack.ui.yourCopyTitle}</h1>
-        <p className="mt-1 text-[13px] text-forest/60">
-          {r.borrower} · {r.loan} · {new Date(r.sealed).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+        <p className="mt-1 text-[13px] text-forest/72">
+          {r.borrower} · {r.loan.id} · {new Date(r.sealed).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
         </p>
 
         <button type="button" onClick={playAll} className="clay-tone clay-press mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-forest text-[19px] font-semibold text-cream">
@@ -59,23 +62,23 @@ export default function CopyPage() {
         </button>
 
         <div className="mt-6 space-y-3">
-          {FACTS.map((f, i) => {
+          {FACTS.map((f) => {
             const rec = r.facts.find((x) => x.f === f)
             return (
               <div key={f} className="relative">
-                <FactSwatch fact={f} pack={pack} index={i} n={f === "lateFee" ? 2 : undefined} />
+                <FactSwatch fact={f} pack={pack} t={t} n={f === "lateFee" ? 2 : undefined} />
                 <button
                   type="button"
-                  onClick={() => void say(pack.facts[f].explain, r.lang)}
-                  className="clay clay-press absolute right-4 top-12 grid size-10 place-items-center rounded-full text-forest"
+                  onClick={() => void say(fx[f].explain, r.lang)}
+                  className="clay clay-press absolute right-4 top-4 grid size-10 place-items-center rounded-full text-forest"
                   aria-label={pack.ui.listen}
                 >
                   <Play className="size-4 fill-forest" />
                 </button>
                 {rec ? (
-                  <div className="mt-1.5 px-2 text-[14px] text-forest/75">
+                  <div className="mt-1.5 px-2 text-[14px] text-forest/80">
                     {pack.ui.yourAnswer}: <span className="font-semibold text-forest">“{rec.heard}”</span>
-                    {typeof rec.val === "number" ? <span className="text-forest/50"> = {rupees(rec.val)}</span> : null}
+                    {typeof rec.val === "number" ? <span className="text-forest/60"> = {rupees(rec.val)}</span> : null}
                   </div>
                 ) : null}
               </div>
@@ -87,12 +90,15 @@ export default function CopyPage() {
           <div className="flex items-center gap-2 text-[14px] font-semibold">
             <Phone className="size-4 text-teal" /> {pack.ui.help}
           </div>
-          <div className="mt-1 text-[13px] text-forest/65">
-            {LOAN.lender}: {LOAN.grievance}
+          <div className="mt-1 text-[13px] text-forest/75">
+            {r.loan.lender}: {r.loan.grievance}
           </div>
-          <div className="mt-1 text-[12px] text-forest/50">A fee that isn't in your Key Facts Statement cannot be charged (RBI, Oct 2024).</div>
+          <div className="mt-1 text-[12px] text-forest/65">A fee that isn't in your Key Facts Statement cannot be charged (RBI, Oct 2024).</div>
         </div>
-        <div className="mono mt-4 text-center text-[10px] text-forest/40">{sealCode(parsed.h)}</div>
+        <div className="mt-4 text-center">
+          <div className="mono text-[10px] text-forest/60">{sealCode(parsed.h)}</div>
+          <div className="mt-1 text-[11px] leading-snug text-forest/55">Integrity code: the lender's record carries the same code, and changing any word of this copy changes it.</div>
+        </div>
       </div>
     </div>
   )

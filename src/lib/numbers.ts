@@ -9,7 +9,7 @@
 export type Lang = "hi" | "mr" | "ta" | "en"
 
 type Item =
-  | { t: "num"; v: number }
+  | { t: "num"; v: number; digits?: true }
   | { t: "mul"; v: number }
   | { t: "frac"; k: "sawa" | "saadhe" | "paune" }
   | { t: "join" }
@@ -182,7 +182,8 @@ function toLatinDigits(s: string) {
     .replace(/[௦-௯]/g, (d) => String(d.charCodeAt(0) - 0x0be6)) // Tamil ௦–௯
 }
 
-function tokens(text: string): string[] {
+/** The words of a sentence after normalising script, digits and punctuation (shared with the dictation parser). */
+export function tokens(text: string): string[] {
   let s = toLatinDigits(normText(text))
   s = s.replace(/(\d),(?=\d)/g, "$1") // 29,400 and 1,29,400 → plain digits (a spoken pause comes with a space)
   s = s.replace(/(\d)\.(\d)/g, "$1․$2") // keep decimal points
@@ -195,7 +196,7 @@ function tokens(text: string): string[] {
 }
 
 function expand(tok: string, lex: Lexicon, depth = 0): Item[] {
-  if (/^\d+(\.\d+)?$/.test(tok)) return [{ t: "num", v: parseFloat(tok) }]
+  if (/^\d+(\.\d+)?$/.test(tok)) return [{ t: "num", v: parseFloat(tok), digits: true }]
   const hit = lex.get(tok)
   if (hit) return hit
   if (depth > 1) return [{ t: "break" }]
@@ -233,6 +234,7 @@ export function extractNumbers(text: string, lang: Lang = "hi"): FoundNumber[] {
   let current = 0
   let active = false
   let lastWasUnit = false
+  let lastDigits = false
   let lastMul = Infinity
   let frac: "sawa" | "saadhe" | "paune" | null = null
   let curBefore = false
@@ -258,8 +260,10 @@ export function extractNumbers(text: string, lang: Lang = "hi"): FoundNumber[] {
         active = true
         current = v
       } else if (lastWasUnit) {
-        if (current >= 20 && current < 100 && current % 10 === 0 && v > 0 && v < 10) current += v // twenty five
-        else if (current > 0 && current < 100 && v < 100 && Number.isInteger(current)) current = current * 100 + v // two fifty, twenty eight sixty
+        // spoken pairs combine ("twenty five", "two fifty"); written digits never do ("2 6" is two numbers)
+        const spoken = !it.digits && !lastDigits
+        if (spoken && current >= 20 && current < 100 && current % 10 === 0 && v > 0 && v < 10) current += v // twenty five
+        else if (spoken && current > 0 && current < 100 && v < 100 && Number.isInteger(current)) current = current * 100 + v // two fifty, twenty eight sixty
         else {
           flush()
           active = true
@@ -272,6 +276,7 @@ export function extractNumbers(text: string, lang: Lang = "hi"): FoundNumber[] {
         current = v
       }
       lastWasUnit = true
+      lastDigits = Boolean(it.digits)
     } else if (it.t === "mul") {
       if (frac) {
         current = applyFrac(frac, 1) // सवा सौ = 125, पौने हज़ार = 750

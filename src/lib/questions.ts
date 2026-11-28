@@ -3,7 +3,7 @@
   are drawn fresh every session (and again after a wrong answer), so an agent can't coach
   her to recite answers; the fixed facts are the things she should simply know.
 */
-import { KIND, LOAN, type FactId } from "./kfs"
+import { KIND, type FactId, type Terms } from "./kfs"
 import { shuffle } from "./utils"
 
 export type Question = {
@@ -20,35 +20,68 @@ export type Question = {
   choices: Array<number | boolean>
 }
 
-const MONTHS = [2, 3, 4, 5, 8, 9, 10] // never 6: "within six months" shouldn't be a trick question
-
 let seq = 0
 const pickOther = <T,>(pool: T[], avoid: T | undefined, rnd: () => number) => {
-  const opts = pool.filter((x) => x !== avoid)
+  const opts = pool.length > 1 ? pool.filter((x) => x !== avoid) : pool
   return opts[Math.floor(rnd() * opts.length)]
 }
 
-export function makeQuestion(fact: FactId, rnd: () => number = Math.random, prev?: Question): Question {
+const round100 = (n: number) => Math.max(100, Math.round(n / 100) * 100)
+
+/** Two wrong picture choices that look plausible, never equal to the right one or each other. */
+function wrongChoices(right: number, candidates: number[]): number[] {
+  const out: number[] = []
+  for (const c of [...candidates, right * 2, Math.round(right / 2), right + 100, right + 500]) {
+    const v = Math.round(c)
+    if (v > 0 && v !== right && !out.includes(v)) out.push(v)
+    if (out.length === 2) break
+  }
+  return out
+}
+
+/**
+  Months to ask about for early payoff. Never the window month itself ("within six months"
+  shouldn't be a trick question). With a charge, both sides of the line; without one, any month.
+*/
+export function payoffMonths(t: Terms) {
+  const all = Array.from({ length: Math.max(0, t.months - 1) }, (_, i) => i + 1)
+  if (t.foreclosure.pct === 0) return { before: [] as number[], after: all }
+  const W = t.foreclosure.withinMonths
+  return { before: all.filter((m) => m < W), after: all.filter((m) => m > W) }
+}
+
+export function makeQuestion(fact: FactId, t: Terms, rnd: () => number = Math.random, prev?: Question): Question {
   const variant = prev ? (prev.variant + 1) % 2 : Math.floor(rnd() * 2)
   const id = `${fact}-${++seq}`
+  const base = { id, fact, kind: KIND[fact], variant }
   switch (fact) {
-    case "inHand":
-      return { id, fact, kind: KIND[fact], variant, expected: LOAN.inHand, exclude: [], choices: shuffle([LOAN.inHand, LOAN.amount, LOAN.amount + LOAN.processingFee], rnd) }
-    case "monthly":
-      return { id, fact, kind: KIND[fact], variant, expected: LOAN.emi, exclude: [], choices: shuffle([LOAN.emi, 2500, 3400], rnd) }
-    case "total":
-      return { id, fact, kind: KIND[fact], variant, expected: LOAN.total, exclude: [LOAN.months], choices: shuffle([LOAN.total, LOAN.amount, LOAN.inHand], rnd) }
+    case "inHand": {
+      const wrong = wrongChoices(t.inHand, [t.amount, t.amount + t.processingFee, t.inHand - t.processingFee, round100(t.inHand * 0.9)])
+      return { ...base, expected: t.inHand, exclude: [], choices: shuffle([t.inHand, ...wrong], rnd) }
+    }
+    case "monthly": {
+      const wrong = wrongChoices(t.emi, [round100(t.emi * 0.85), round100(t.emi * 1.2), round100(t.emi * 0.7)])
+      return { ...base, expected: t.emi, exclude: [t.months], choices: shuffle([t.emi, ...wrong], rnd) }
+    }
+    case "total": {
+      const wrong = wrongChoices(t.total, [t.amount, t.inHand, t.total - t.emi, t.total + t.emi])
+      return { ...base, expected: t.total, exclude: [t.months], choices: shuffle([t.total, ...wrong], rnd) }
+    }
     case "lateFee": {
       const n = pickOther([1, 2, 3], prev?.n, rnd)
-      const right = LOAN.lateFee * n
-      const wrong = n === 1 ? [LOAN.lateFee * 2, 100] : [LOAN.lateFee, right + LOAN.lateFee]
-      return { id, fact, kind: KIND[fact], n, variant, expected: right, exclude: [n], choices: shuffle([right, ...wrong], rnd) }
+      const right = t.lateFee * n
+      const wrong = wrongChoices(right, n === 1 ? [t.lateFee * 2, t.lateFee * 3] : [t.lateFee, right + t.lateFee])
+      return { ...base, n, expected: right, exclude: [n], choices: shuffle([right, ...wrong], rnd) }
     }
     case "earlyPayoff": {
-      // after a wrong answer, ask about the other side of the six-month line
-      const pool = prev?.month !== undefined ? MONTHS.filter((m) => (m < 6) !== (prev.month! < 6)) : MONTHS
-      const month = pickOther(pool, prev?.month, rnd)
-      return { id, fact, kind: KIND[fact], month, variant, expected: month < LOAN.foreclosure.withinMonths, exclude: [month, 6, 2], choices: [true, false] }
+      const { before, after } = payoffMonths(t)
+      const sides = [before, after].filter((s) => s.length)
+      // after a wrong answer, ask about the other side of the line when there is one
+      let side = sides[Math.floor(rnd() * sides.length)] ?? [1]
+      if (prev?.month !== undefined && sides.length === 2) side = before.includes(prev.month) ? after : before
+      const month = pickOther(side, prev?.month, rnd)
+      const charged = t.foreclosure.pct > 0 && month < t.foreclosure.withinMonths
+      return { ...base, month, expected: charged, exclude: [month, t.foreclosure.withinMonths, t.foreclosure.pct], choices: [true, false] }
     }
   }
 }

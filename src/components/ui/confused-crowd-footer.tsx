@@ -287,7 +287,7 @@ const CSS = `
 .ccf-root{position:relative;overflow:hidden;background:var(--color-paper,#f7f4d5);color:var(--color-forest,#0a3323)}
 .ccf-band{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .ccf-bubble{position:absolute;top:-6%;transform:translateX(-50%);display:grid;place-items:center;width:clamp(16px,28%,26px);aspect-ratio:1;border-radius:999px;
-  font:600 clamp(10px,16%,15px)/1 var(--font-display,ui-rounded,sans-serif);color:#fbf9e8;background:#c98a80;
+  font:600 clamp(10px,16%,15px)/1 var(--font-display,ui-rounded,sans-serif);color:#0a3323;background:#d39b2c;
   box-shadow:inset 1.5px 2px 3px rgba(255,255,255,.35),inset -2px -2px 4px rgba(0,0,0,.18),2px 4px 8px -3px rgba(10,51,35,.35);transition:background .35s ease,transform .35s cubic-bezier(.3,1.6,.5,1)}
 .ccf-bubble[data-ok="1"]{background:#839958;color:#0a3323;transform:translateX(-50%) scale(1.12)}
 .ccf-word{position:absolute;left:50%;bottom:-.17em;transform:translateX(-50%);font-family:var(--font-display,ui-rounded,sans-serif);font-weight:600;letter-spacing:-.05em;line-height:1;white-space:nowrap;color:rgba(10,51,35,.07);user-select:none;pointer-events:none}

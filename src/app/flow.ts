@@ -1,23 +1,31 @@
 /*
-  The conductor. One borrower session, start to seal:
+  The conductor. One borrower session, start to finish:
 
-  officer → handover → intro → explain ×5 → teach-back (ask → confirm → correct | re-explain) ×5
+  officer (types or dictates the KFS) → handover → consent → intro → explain ×5
+         → teach-back (ask → correct | confirm → correct | re-explain) ×5
          → sealed            (all five understood, in her own words)
          → handback → officer explains in person → retry only what's left → sealed
 
+  Hands-free by default: after Samjha speaks, it listens on its own; pressing the mic while
+  it listens turns that into push-to-talk. A few quiet seconds on an explanation card mean
+  "go on"; silence on a question gets one gentle prompt, then the pictures.
+
   Rules it never breaks:
   - only fixed code decides right or wrong (questions.ts / numbers.ts), never a model
-  - a mic that didn't hear her is never counted as her not understanding
+  - a mic that didn't hear her is never counted as her not understanding: a right answer
+    goes straight through, a wrong-looking one is read back to her first
   - "I didn't understand" means explain again, not a wrong answer
+  - no listening without her yes; if she says no, she answers with pictures
 */
 import { useSyncExternalStore } from "react"
-import { FACTS, type FactId } from "@/lib/kfs"
-import { PACKS, firstName } from "@/lib/i18n"
+import { DEMO_LOAN, FACTS, loanProblems, terms, type FactId, type Loan, type Terms } from "@/lib/kfs"
+import { LANGS, PACKS, herName } from "@/lib/i18n"
 import { makeQuestion, isCorrect, type Question } from "@/lib/questions"
 import { pickFromAlternatives, type Lang } from "@/lib/numbers"
 import { command, saysDontKnow, yesNo } from "@/lib/intent"
-import { buildRecord, canonical, sha256, type Attempt, type FactRecord, type SealedRecord, type Via } from "@/lib/record"
-import { abortListening, canListen, hush, listen, mic, say, stopListening, voiceIssue, type Heard } from "@/voice/speech"
+import { applyDictated, bestDictation, type Field } from "@/lib/dictation"
+import { buildRecord, canonical, sha256, type Attempt, type Consent, type FactRecord, type SealedRecord, type Via } from "@/lib/record"
+import { abortListening, canListen, hush, listen, mic, say, setVoiceRate, stopListening, voiceIssue, voiceStore, type Heard } from "@/voice/speech"
 import { issueFromError, type VoiceIssue } from "@/voice/support"
 import { shuffle } from "@/lib/utils"
 import { isAndroid } from "@/lib/device"
@@ -25,6 +33,7 @@ import { isAndroid } from "@/lib/device"
 export type Phase =
   | "officer"
   | "handover"
+  | "consent"
   | "intro"
   | "explain"
   | "teachIntro"
@@ -36,9 +45,20 @@ export type Phase =
   | "handback"
   | "sealed"
 
+export type AnswerMode = "hands" | "hold" | "tap"
+
 export type FlowState = {
   phase: Phase
   lang: Lang
+  /** the Key Facts Statement being explained, as the officer entered it */
+  loan: Loan
+  t: Terms
+  officerLang: Lang
+  handsFree: boolean
+  fastVoice: boolean
+  /** what the officer's last dictation filled in */
+  dictation: { text: string; fields: Field[] } | null
+  consent: Consent | null
   explainIndex: number
   order: FactId[]
   qIndex: number
@@ -60,12 +80,35 @@ export type FlowState = {
   lastOk: boolean | null
 }
 
+const FAST = 1.18
+const SAVE_KEY = "samjha.officer.v2"
+
+type Saved = { loan: Loan; officerLang: Lang; handsFree: boolean; fastVoice: boolean; lang: Lang }
+
+function loadSaved(): Partial<Saved> {
+  try {
+    const o = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null")
+    if (!o || typeof o !== "object") return {}
+    const out: Partial<Saved> = {}
+    if (o.loan && typeof o.loan.amount === "number")
+      out.loan = { ...DEMO_LOAN, ...o.loan, borrower: { ...DEMO_LOAN.borrower, ...o.loan.borrower }, foreclosure: { ...DEMO_LOAN.foreclosure, ...o.loan.foreclosure } }
+    if (LANGS.includes(o.officerLang)) out.officerLang = o.officerLang
+    if (LANGS.includes(o.lang)) out.lang = o.lang
+    if (typeof o.handsFree === "boolean") out.handsFree = o.handsFree
+    if (typeof o.fastVoice === "boolean") out.fastVoice = o.fastVoice
+    return out
+  } catch {
+    return {}
+  }
+}
+
 const freshFacts = (): Record<FactId, FactRecord> =>
   Object.fromEntries(FACTS.map((f) => [f, { fact: f, status: "pending", tries: 0, attempts: [] }])) as unknown as Record<FactId, FactRecord>
 
-const initial = (lang: Lang = "hi", recordAudio = !isAndroid()): FlowState => ({
-  phase: "officer",
-  lang,
+/** Everything that belongs to one borrower's session (the officer's settings stay). */
+const session = () => ({
+  phase: "officer" as Phase,
+  consent: null,
   explainIndex: 0,
   order: [...FACTS],
   qIndex: 0,
@@ -78,13 +121,29 @@ const initial = (lang: Lang = "hi", recordAudio = !isAndroid()): FlowState => ({
   started: Date.now(),
   record: null,
   sealHash: null,
-  recordAudio,
   clips: {},
-  micDenied: false,
-  voiceIssue: voiceIssue(),
-  showKeyboard: !canListen(),
   lastOk: null,
 })
+
+function initial(): FlowState {
+  const saved = typeof localStorage === "undefined" ? {} : loadSaved()
+  const loan = saved.loan ?? DEMO_LOAN
+  if (saved.fastVoice) setVoiceRate(FAST)
+  return {
+    ...session(),
+    lang: saved.lang ?? "hi",
+    loan,
+    t: terms(loan),
+    officerLang: saved.officerLang ?? "hi",
+    handsFree: saved.handsFree ?? true,
+    fastVoice: saved.fastVoice ?? false,
+    dictation: null,
+    recordAudio: !isAndroid(),
+    micDenied: false,
+    voiceIssue: voiceIssue(),
+    showKeyboard: !canListen(),
+  }
+}
 
 export const clipKey = (fact: FactId, attempt: number) => `${fact}:${attempt}`
 
@@ -95,9 +154,13 @@ class Flow {
   private askedAt = 0
   private downAt = 0
   private listening = false
+  /** the current listening session was started by Samjha, not by a press */
+  private autoMode = false
   private pointerHeld = false
   private micSeq = 0
   private tapTimer = 0
+  private autoTimer = 0
+  private silences = 0
   private pending: { via: Via; clip: string | null } = { via: "voice", clip: null }
   private roundStart: Partial<Record<FactId, number>> = {}
 
@@ -116,11 +179,30 @@ class Flow {
   private get pack() {
     return PACKS[this.s.lang]
   }
+  /** the five facts, in her language, with this loan's numbers */
+  private get fx() {
+    return this.pack.facts(this.s.t)
+  }
   private get name() {
-    return this.pack.name(firstName[this.s.lang])
+    return this.pack.name(herName(this.s.loan.borrower.name, this.s.lang))
+  }
+  get answerMode(): AnswerMode {
+    if (this.s.consent?.voice === false || !canListen()) return "tap"
+    return this.s.handsFree ? "hands" : "hold"
+  }
+  private get keepsAudio() {
+    return this.s.recordAudio && mic.stream !== null
   }
   private newScene() {
     hush()
+    if (this.listening && this.autoMode) {
+      // Samjha was listening on its own; whatever comes next replaces that
+      this.micSeq++
+      this.listening = false
+      this.autoMode = false
+      clearTimeout(this.autoTimer)
+      abortListening()
+    }
     return ++this.scene
   }
   private live(id: number) {
@@ -131,17 +213,53 @@ class Flow {
     return ok && this.live(id)
   }
   private questionText(q: Question) {
-    const list = this.pack.facts[q.fact].ask({ n: q.n, month: q.month })
+    const list = this.fx[q.fact].ask({ n: q.n, month: q.month })
     return list[q.variant % list.length]
+  }
+  private save() {
+    try {
+      const { loan, officerLang, handsFree, fastVoice, lang } = this.s
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ loan, officerLang, handsFree, fastVoice, lang }))
+    } catch {
+      /* private mode */
+    }
   }
 
   // ---------------- officer ----------------
 
+  setLoan(loan: Loan) {
+    this.patch({ loan, t: terms(loan) })
+    this.save()
+  }
+
+  resetLoan() {
+    this.patch({ dictation: null })
+    this.setLoan(DEMO_LOAN)
+  }
+
+  setOfficerLang(officerLang: Lang) {
+    this.patch({ officerLang })
+    this.save()
+  }
+
+  setHandsFree(handsFree: boolean) {
+    this.patch({ handsFree })
+    this.save()
+  }
+
+  setFastVoice(fastVoice: boolean) {
+    setVoiceRate(fastVoice ? FAST : 1)
+    this.patch({ fastVoice })
+    this.save()
+  }
+
   setLang(lang: Lang) {
     if (lang === this.s.lang) return
     this.patch({ lang })
+    this.save()
     const p = this.s.phase
     if (p === "explain") void this.showCard(this.s.explainIndex)
+    else if (p === "consent") void this.runConsent()
     else if (p === "ask" || p === "pictures") void this.reAsk()
     else if (p === "confirm" && this.s.heardValue !== null) void this.confirm(this.s.heardValue, this.s.heardText, this.pending.via, this.pending.clip)
   }
@@ -154,16 +272,24 @@ class Flow {
     this.patch({ showKeyboard: !this.s.showKeyboard })
   }
 
+  /** The officer read the KFS aloud: fill in every field we could hear, keep the rest. */
+  private applyDictation(alts: string[], error?: string) {
+    const issue = issueFromError(error)
+    if (issue) {
+      this.patch({ voiceIssue: issue, micDenied: issue === "denied" })
+      return
+    }
+    const best = bestDictation(alts, this.s.officerLang)
+    const fields = best ? (Object.keys(best.fields) as Field[]) : []
+    if (best && fields.length) this.setLoan(applyDictated(this.s.loan, best.fields))
+    this.patch({ dictation: { text: best?.text ?? "", fields }, voiceIssue: alts.length ? null : this.s.voiceIssue })
+  }
+
   async beginSession() {
+    if (loanProblems(this.s.loan).length) return
     this.newScene()
     this.roundStart = {}
-    this.patch({
-      ...initial(this.s.lang, this.s.recordAudio),
-      started: Date.now(),
-      order: shuffle(FACTS),
-      phase: "handover",
-      showKeyboard: this.s.showKeyboard,
-    })
+    this.patch({ ...session(), started: Date.now(), order: shuffle(FACTS), phase: "handover" })
     if (this.s.recordAudio && !isAndroid()) {
       const ok = await mic.open()
       if (!ok) this.patch({ recordAudio: false })
@@ -172,16 +298,37 @@ class Flow {
 
   restart() {
     this.newScene()
+    this.micSeq++
+    this.listening = false
     abortListening()
     Object.values(this.s.clips).forEach((u) => URL.revokeObjectURL(u))
-    this.patch({ ...initial(this.s.lang, this.s.recordAudio), showKeyboard: this.s.showKeyboard })
+    this.patch({ ...session() })
   }
 
-  // ---------------- borrower: explanation ----------------
+  // ---------------- borrower: consent and explanation ----------------
 
   borrowerStart() {
     if (this.s.retry) void this.runRetry()
-    else void this.runIntro()
+    else void this.runConsent()
+  }
+
+  private async runConsent() {
+    const id = this.newScene()
+    this.silences = 0
+    this.patch({ phase: "consent" })
+    if (await this.speak(this.pack.say.consent(this.keepsAudio), id)) this.autoListen(id)
+  }
+
+  consentAnswer(yes: boolean) {
+    if (this.s.phase !== "consent") return
+    this.patch({ consent: { voice: yes, keepAudio: yes && this.keepsAudio } })
+    if (yes) void this.runIntro()
+    else void this.declined()
+  }
+
+  private async declined() {
+    const id = this.newScene()
+    if (await this.speak(this.pack.say.consentNo, id)) void this.runIntro()
   }
 
   private async runIntro() {
@@ -194,7 +341,7 @@ class Flow {
     const id = this.newScene()
     this.patch({ phase: "explain", explainIndex: i })
     const f = FACTS[i]
-    await this.speak(this.pack.facts[f].explain + (i === 0 ? " " + this.pack.say.hint : ""), id)
+    if (await this.speak(this.fx[f].explain + (i === 0 ? " " + this.pack.say.hint : ""), id)) this.autoListen(id)
   }
 
   nextCard() {
@@ -213,55 +360,77 @@ class Flow {
   private async teachIntro() {
     const id = this.newScene()
     this.patch({ phase: "teachIntro" })
-    if (await this.speak(this.pack.say.teachIntro, id)) void this.ask(0)
+    if (await this.speak(this.pack.say.teachIntro(this.answerMode), id)) void this.ask(0)
   }
 
   // ---------------- borrower: teach-back ----------------
 
   private async ask(qIndex: number, prev?: Question, preface?: string) {
     const id = this.newScene()
-    const q = makeQuestion(this.s.order[qIndex], Math.random, prev)
-    this.patch({ phase: "ask", qIndex, q, hearFails: 0, heardValue: null, heardText: "", lastOk: null })
+    const q = makeQuestion(this.s.order[qIndex], this.s.t, Math.random, prev)
+    this.silences = 0
+    this.patch({ phase: this.answerMode === "tap" ? "pictures" : "ask", qIndex, q, hearFails: 0, heardValue: null, heardText: "", lastOk: null })
     this.askedAt = performance.now()
     const ok = await this.speak((preface ? preface + " " : "") + this.questionText(q), id)
-    if (ok) this.askedAt = performance.now()
+    if (ok) {
+      this.askedAt = performance.now()
+      this.autoListen(id)
+    }
   }
 
   private async reAsk() {
     const q = this.s.q
     if (!q) return
     const id = this.newScene()
-    this.patch({ phase: "ask" })
-    await this.speak(this.questionText(q), id)
+    if (this.s.phase !== "pictures") this.patch({ phase: "ask" })
+    if (await this.speak(this.questionText(q), id)) this.autoListen(id)
   }
 
   private async explainAgain() {
     const q = this.s.q
     if (!q) return
     const id = this.newScene()
-    this.patch({ phase: "ask" })
-    await this.speak(this.pack.facts[q.fact].explain + " " + this.questionText(q), id)
+    if (this.s.phase !== "pictures") this.patch({ phase: "ask" })
+    if (await this.speak(this.fx[q.fact].explain + " " + this.questionText(q), id)) this.autoListen(id)
+  }
+
+  /** Say one line and, hands-free, listen again. */
+  private async prompt(line: string) {
+    const id = this.newScene()
+    if (await this.speak(line, id)) this.autoListen(id)
   }
 
   private async notHeard(line: string) {
     const fails = this.s.hearFails + 1
     this.patch({ hearFails: fails })
-    if (fails >= 2) return this.pictures()
-    const id = this.newScene()
-    await this.speak(line, id)
+    if (fails >= 2) return this.pictures("mic")
+    await this.prompt(line)
   }
 
-  private async pictures() {
+  /** Hands-free and she said nothing: one gentle prompt, then the pictures (or the buttons). */
+  private async silence() {
+    const phase = this.s.phase
+    this.silences++
+    if (phase === "pictures") return
+    if (this.silences >= 2) {
+      if (phase === "ask" || phase === "reexplain") await this.pictures("quiet")
+      return
+    }
+    await this.prompt(phase === "ask" || phase === "reexplain" ? this.pack.say.waiting : this.pack.say.yesNoOnly)
+  }
+
+  private async pictures(reason: "mic" | "quiet" = "mic") {
     const id = this.newScene()
     this.patch({ phase: "pictures" })
-    await this.speak(this.pack.say.pictures, id)
+    if (await this.speak(reason === "mic" ? this.pack.say.pictures : this.pack.say.tapInstead, id)) this.autoListen(id)
   }
 
   private async confirm(value: number, text: string, via: Via, clip: string | null) {
     const id = this.newScene()
     this.pending = { via, clip }
+    this.silences = 0
     this.patch({ phase: "confirm", heardValue: value, heardText: text })
-    await this.speak(this.pack.say.confirm(value), id)
+    if (await this.speak(this.pack.say.confirm(value), id)) this.autoListen(id)
   }
 
   confirmTap(yes: boolean) {
@@ -271,9 +440,9 @@ class Flow {
   }
 
   private async sayAgain() {
-    const id = this.newScene()
     this.patch({ phase: "ask", heardValue: null })
-    await this.speak(this.pack.say.sayAgain, id)
+    this.silences = 0
+    await this.prompt(this.pack.say.sayAgain)
   }
 
   pickPicture(choice: number | boolean) {
@@ -300,13 +469,14 @@ class Flow {
     const id = this.newScene()
     this.patch({ facts: { ...s.facts, [q.fact]: rec }, clips, lastOk: ok, phase: ok ? "correct" : "reexplain" })
     const p = this.pack
+    const re = this.fx[q.fact].re({ n: q.n, month: q.month })
     if (ok) {
       const line = p.say.correct[Math.floor(Math.random() * p.say.correct.length)]
       if (await this.speak(line, id)) this.nextQuestion()
     } else if (rec.status === "help") {
-      if (await this.speak(p.say.wrong + " " + p.facts[q.fact].re({ n: q.n, month: q.month }) + " " + p.say.needsOfficer, id)) this.nextQuestion()
+      if (await this.speak(p.say.wrong + " " + re + " " + p.say.needsOfficer, id)) this.nextQuestion()
     } else {
-      if (await this.speak(p.say.wrong + " " + p.facts[q.fact].re({ n: q.n, month: q.month }), id)) void this.ask(s.qIndex, q)
+      if (await this.speak(p.say.wrong + " " + re, id)) void this.ask(s.qIndex, q)
     }
   }
 
@@ -323,7 +493,7 @@ class Flow {
       await this.speak(this.pack.say.handback, id)
       return
     }
-    const record = buildRecord(this.s.lang, this.s.started, this.s.facts)
+    const record = buildRecord(this.s.lang, this.s.started, this.s.facts, this.s.loan, this.s.consent ?? { voice: true, keepAudio: false })
     const hash = await sha256(canonical(record))
     if (!this.live(id)) return
     this.patch({ phase: "sealed", record, sealHash: hash })
@@ -352,7 +522,7 @@ class Flow {
   private async runRetry() {
     const id = this.newScene()
     this.patch({ phase: "teachIntro" })
-    if (await this.speak(this.pack.say.retryIntro, id)) void this.ask(0, undefined, this.pack.facts[this.s.order[0]].explain)
+    if (await this.speak(this.pack.say.retryIntro, id)) void this.ask(0, undefined, this.fx[this.s.order[0]].explain)
   }
 
   replayDone() {
@@ -363,78 +533,128 @@ class Flow {
 
   // ---------------- the microphone ----------------
 
+  /** Hands-free: once Samjha has finished speaking, listen on our own. */
+  private autoListen(id: number) {
+    if (!this.s.handsFree || this.s.phase === "officer") return
+    if (this.s.consent?.voice === false || this.s.voiceIssue || !canListen()) return
+    window.setTimeout(() => {
+      if (this.live(id) && !this.listening) void this.startListen("auto")
+    }, 260)
+  }
+
   async micDown() {
     if (this.listening) {
+      if (this.autoMode) {
+        // she pressed while Samjha was already listening: from now on it's push-to-talk
+        this.autoMode = false
+        clearTimeout(this.autoTimer)
+        this.pointerHeld = true
+        this.downAt = performance.now()
+        return
+      }
       // already listening (a tap earlier): this press means "I'm done"
       stopListening()
       return
     }
+    const officer = this.s.phase === "officer"
     if (!canListen()) {
       // voice can't work in this browser: say why, and let her answer with pictures instead
       this.patch({ voiceIssue: voiceIssue(), showKeyboard: true })
-      if (this.s.phase === "ask" || this.s.phase === "reexplain") void this.pictures()
+      if (!officer && (this.s.phase === "ask" || this.s.phase === "reexplain")) void this.pictures()
       return
     }
+    if (!officer && this.s.consent?.voice === false) return
     hush()
     this.scene++ // anything still waiting on speech is now stale
-    clearTimeout(this.tapTimer)
-    const my = ++this.micSeq
-    this.listening = true
-    this.pointerHeld = true
-    this.downAt = performance.now()
-    const rec = this.s.recordAudio && mic.stream !== null
-    if (rec) {
-      mic.startMeter()
-      mic.startClip()
-    }
-    // while the finger is down, keep listening through pauses
-    const heard = await listen(this.s.lang, () => this.pointerHeld)
-    clearTimeout(this.tapTimer)
-    if (my === this.micSeq) {
-      this.listening = false // free the button straight away, before the clip is finalised
-      this.pointerHeld = false
-    }
-    const clip = rec ? await mic.stopClip() : null
-    if (rec) mic.stopMeter()
-    // a newer press (or a restart) took over, or this session was cancelled: say nothing
-    if (my !== this.micSeq || heard.error === "aborted") return
-    this.onHeard(heard, "voice", clip)
+    void this.startListen("hold")
   }
 
   micUp() {
     this.pointerHeld = false
-    if (!this.listening) return
+    if (!this.listening || this.autoMode) return
     const held = performance.now() - this.downAt
     clearTimeout(this.tapTimer)
     if (held > 380) stopListening()
     else this.tapTimer = window.setTimeout(() => stopListening(), 8000) // a tap: listen until she pauses
   }
 
-  private onHeard(heard: Heard, via: Via, clip: string | null) {
+  private async startListen(mode: "auto" | "hold") {
+    const officer = this.s.phase === "officer"
+    const lang = officer ? this.s.officerLang : this.s.lang
+    clearTimeout(this.tapTimer)
+    clearTimeout(this.autoTimer)
+    const my = ++this.micSeq
+    this.listening = true
+    this.autoMode = mode === "auto"
+    this.pointerHeld = mode === "hold"
+    this.downAt = performance.now()
+    const rec = !officer && this.s.consent?.keepAudio === true && mic.stream !== null && ["ask", "pictures", "confirm", "reexplain"].includes(this.s.phase)
+    if (rec) {
+      mic.startMeter()
+      mic.startClip()
+    }
+    if (this.autoMode) {
+      // on an explanation card a few quiet seconds mean "go on"; a question gets longer to think
+      const quiet = this.s.phase === "explain" ? 4500 : 8000
+      this.autoTimer = window.setTimeout(() => {
+        if (my === this.micSeq && this.autoMode && !voiceStore.get().interim) stopListening()
+      }, quiet)
+    }
+    // while a finger is down, keep listening through pauses
+    const heard = await listen(lang, () => this.pointerHeld)
+    clearTimeout(this.tapTimer)
+    clearTimeout(this.autoTimer)
+    const wasAuto = this.autoMode
+    if (my === this.micSeq) {
+      this.listening = false // free the button straight away, before the clip is finalised
+      this.pointerHeld = false
+      this.autoMode = false
+    }
+    const clip = rec ? await mic.stopClip() : null
+    if (rec) mic.stopMeter()
+    // a newer press (or a restart) took over, or this session was cancelled: say nothing
+    if (my !== this.micSeq || heard.error === "aborted") {
+      if (clip) URL.revokeObjectURL(clip)
+      return
+    }
+    if (officer) return this.applyDictation(heard.alts, heard.error)
+    this.onHeard(heard, "voice", clip, wasAuto)
+  }
+
+  private onHeard(heard: Heard, via: Via, clip: string | null, auto = false) {
     // a browser problem (Brave's blocked speech service, a blocked or busy mic) is never her being quiet
     const issue = issueFromError(heard.error)
     if (issue) {
       this.patch({ voiceIssue: issue, micDenied: issue === "denied", showKeyboard: true })
-      if (this.s.phase === "ask" || this.s.phase === "reexplain") void this.pictures()
+      if (this.s.phase === "ask" || this.s.phase === "reexplain" || this.s.phase === "confirm") void this.pictures()
       return
     }
     if (heard.alts.length && this.s.voiceIssue) this.patch({ voiceIssue: null, micDenied: false })
     const alts = heard.alts
+    const quiet = !alts.length
     switch (this.s.phase) {
+      case "consent": {
+        if (quiet) return auto ? void this.silence() : undefined
+        const yn = alts.map(yesNo).find((v) => v !== null)
+        if (typeof yn === "boolean") return this.consentAnswer(yn)
+        return void this.prompt(this.pack.say.yesNoOnly)
+      }
       case "intro":
       case "explain": {
-        if (!alts.length) return
+        if (quiet) return auto && this.s.phase === "explain" ? this.nextCard() : undefined
         const c = command(alts[0])
         if (c?.cmd === "switchLang" && c.lang) return this.setLang(c.lang)
         if (c?.cmd === "next") return this.nextCard()
         if (c) return this.s.phase === "intro" ? void this.showCard(0) : this.repeatCard()
-        return
+        return auto ? this.nextCard() : undefined
       }
       case "ask":
       case "pictures":
       case "reexplain":
+        if (quiet && auto) return void this.silence()
         return void this.answer(alts, via, clip)
       case "confirm":
+        if (quiet && auto) return void this.silence()
         return void this.confirmBySpeech(alts, via, clip)
     }
   }
@@ -451,6 +671,9 @@ class Flow {
     if (q.kind === "number") {
       const hit = pickFromAlternatives(alts, this.s.lang, q.exclude)
       if (!hit) return this.notHeard(this.pack.say.louder)
+      // a right answer needs no "did you say…?"; a wrong-looking one is read back first,
+      // so a number the recogniser misheard is never marked against her
+      if (isCorrect(q, hit.value) || via === "typed") return this.evaluate(hit.value, hit.text, via, clip)
       return this.confirm(hit.value, hit.text, via, clip)
     }
     for (const a of alts) {
@@ -468,10 +691,12 @@ class Flow {
     const yn = alts.map(yesNo).find((v) => v !== null) ?? null
     const other = pickFromAlternatives(alts, this.s.lang, q.exclude)
     if (yn === true || (other && other.value === heardValue)) return this.evaluate(heardValue, this.s.heardText, this.pending.via, this.pending.clip)
-    if (other && other.value !== heardValue) return this.confirm(other.value, other.text, via, clip ?? this.pending.clip)
+    if (other && other.value !== heardValue) {
+      if (isCorrect(q, other.value)) return this.evaluate(other.value, other.text, via, clip ?? this.pending.clip)
+      return this.confirm(other.value, other.text, via, clip ?? this.pending.clip)
+    }
     if (yn === false) return this.sayAgain()
-    const id = this.newScene()
-    await this.speak(this.pack.say.yesNoOnly, id)
+    await this.prompt(this.pack.say.yesNoOnly)
   }
 }
 

@@ -1,7 +1,9 @@
 /*
-  The voice layer, built only on what the browser already has (no keys, no server):
+  The voice layer, built only on what the browser already has (no API keys, no backend of ours):
   - speechSynthesis for Samjha's voice, sentence by sentence (Chrome cuts long utterances)
-  - SpeechRecognition for hers, push-to-talk, with several alternatives per utterance
+  - SpeechRecognition for hers, hands-free or push-to-talk, with several alternatives per utterance.
+    In Chrome this is Google's speech service: her audio goes to Google to become text. Everything
+    after the text (numbers, right or wrong, the record) happens on the phone, by fixed rules.
   - an optional mic meter + recorder so the officer can replay her own answers
   Every failure has a way out: no voice → captions, no recogniser → pictures or typing.
 */
@@ -92,10 +94,16 @@ const splitSentences = (t: string) =>
     .filter(Boolean)
 
 let gen = 0
+let rateMul = 1
+
+/** Speak a little faster (demos, or a borrower who wants it): 1 = the calm default. */
+export function setVoiceRate(mult: number) {
+  rateMul = Math.max(0.7, Math.min(1.5, mult))
+}
 
 function speakOne(display: string, lang: Lang, my: number): Promise<void> {
   const text = speakable(display, lang)
-  const estimate = Math.max(1400, text.length * 85)
+  const estimate = Math.max(1400, (text.length * 85) / rateMul)
   const voice = voiceFor(lang)
   // No synthesiser, or this device has voices but none for the language: show the caption for as long as it would take to say.
   if (!synth || (voices.length > 0 && !voice)) return new Promise((r) => setTimeout(r, Math.min(9000, estimate)))
@@ -103,7 +111,7 @@ function speakOne(display: string, lang: Lang, my: number): Promise<void> {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = voice?.lang ?? PACKS[lang].bcp
     if (voice) u.voice = voice
-    u.rate = lang === "en" ? 0.95 : 0.9
+    u.rate = (lang === "en" ? 0.95 : 0.9) * rateMul
     u.pitch = 1.04
     let done = false
     const finish = () => {

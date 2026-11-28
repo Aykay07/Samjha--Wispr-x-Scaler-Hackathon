@@ -33,6 +33,8 @@ export function MicButton({ label, size = 84, className }: { label?: string; siz
   const up = () => flow.micUp()
   // Brave, no speech support, plain http, or a dead speech service: the mic can't listen here
   const off = s.voiceIssue !== null && s.voiceIssue !== "denied" && s.voiceIssue !== "busy"
+  // hands-free: while Samjha talks, she just waits; it listens by itself afterwards
+  const idle = flow.answerMode === "hands" && v.speaking ? pack.ui.speakAfter : pack.ui.hold
   return (
     <div className={cn("flex flex-col items-center", className)}>
       <div className="relative grid place-items-center" style={{ width: size * 1.5, height: size * 1.3 }}>
@@ -75,7 +77,7 @@ export function MicButton({ label, size = 84, className }: { label?: string; siz
           {off ? <MicOff className="size-[34%]" strokeWidth={2.2} /> : <Mic className="size-[36%]" strokeWidth={2.2} />}
         </motion.button>
       </div>
-      <div className="-mt-2 min-h-5 text-center text-[14px] font-medium text-forest/75">{off ? pack.ui.voiceOff : v.listening ? pack.ui.listening : label ?? pack.ui.hold}</div>
+      <div className="-mt-2 min-h-5 text-center text-[14px] font-medium text-forest/80">{off ? pack.ui.voiceOff : v.listening ? pack.ui.listening : label ?? idle}</div>
     </div>
   )
 }
@@ -114,7 +116,7 @@ export function Transcript() {
       {v.listening && v.interim ? (
         <div className="rounded-full bg-rose/25 px-3 py-1 text-center text-[15px] text-forest">“{v.interim}”</div>
       ) : s.voiceIssue ? (
-        <div className="max-w-[20rem] text-center text-[12px] leading-snug text-forest/60">{ISSUE_TEXT[s.voiceIssue]}</div>
+        <div className="max-w-[20rem] text-center text-[12px] leading-snug text-forest/72">{ISSUE_TEXT[s.voiceIssue]}</div>
       ) : null}
     </div>
   )
@@ -134,7 +136,7 @@ export function KeyboardAnswer() {
         setText("")
       }}
     >
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={pack.ui.typeHere} className="min-w-0 flex-1 bg-transparent text-[15px] text-forest outline-none placeholder:text-forest/40" />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={pack.ui.typeHere} className="min-w-0 flex-1 bg-transparent text-[15px] text-forest outline-none placeholder:text-forest/55" />
       <button type="submit" className="clay-tone clay-press grid size-9 place-items-center rounded-full bg-forest text-cream" aria-label="Send">
         <SendHorizontal className="size-4" />
       </button>
@@ -144,7 +146,7 @@ export function KeyboardAnswer() {
 
 export function KeyboardToggle() {
   return (
-    <button type="button" onClick={() => flow.toggleKeyboard()} className="clay clay-press grid size-11 place-items-center rounded-full text-forest/60" aria-label="Type instead">
+    <button type="button" onClick={() => flow.toggleKeyboard()} className="clay clay-press grid size-11 place-items-center rounded-full text-forest/70" aria-label="Type instead">
       <Keyboard className="size-[18px]" />
     </button>
   )
@@ -200,7 +202,7 @@ export function Progress({ s }: { s: FlowState }) {
         const here = f === current
         const tone = FACT_TONE[f]
         const fill = done || here ? (tone.bg === "#fbf9e8" ? "#c9c7a6" : tone.bg) : "rgba(10,51,35,.12)"
-        return <motion.span key={f} animate={{ width: here ? 26 : 16 }} className="h-1.5 rounded-full" style={{ background: st === "help" && teach && !here ? "#d3968c" : fill, opacity: here || done ? 1 : 1 }} />
+        return <motion.span key={f} animate={{ width: here ? 26 : 16 }} className="h-1.5 rounded-full" style={{ background: st === "help" && teach && !here ? "#d39b2c" : fill }} />
       })}
     </div>
   )
@@ -221,7 +223,7 @@ export function RoundButton({ onClick, icon, label, primary, disabled }: { onCli
   return (
     <button type="button" disabled={disabled} onClick={onClick} className="group flex w-[76px] flex-col items-center gap-1.5 disabled:opacity-40">
       <span className={cn("clay-press grid size-[58px] place-items-center rounded-full transition group-active:translate-y-px", primary ? "clay-tone bg-forest text-cream" : "clay text-forest")}>{icon}</span>
-      <span className="text-[13px] font-medium text-forest/75">{label}</span>
+      <span className="text-[13px] font-medium text-forest/80">{label}</span>
     </button>
   )
 }

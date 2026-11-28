@@ -4,15 +4,18 @@ import { motion } from "motion/react"
 import QRCode from "qrcode"
 import { ArrowRight, Mic } from "lucide-react"
 import ConfusedCrowdFooter from "@/components/ui/confused-crowd-footer"
+import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook"
 import { Logo } from "@/components/app/parts"
-import { FACT_TONE, clayFor, clayStyle, headline } from "@/components/app/visuals"
+import { FACT_TONE, headline, swatchStyle } from "@/components/app/visuals"
+import { ButiStrip, Eyebrow, KolamField, Stamp } from "@/components/app/indian"
 import { PhoneFrame } from "./AppPage"
 import { pickAnswer, type Lang } from "@/lib/numbers"
-import { FACTS, LOAN, COST, type FactId } from "@/lib/kfs"
-import { canonical, copyUrl, encodeCopy, sha256, type SealedRecord } from "@/lib/record"
+import { DEMO_LOAN, FACTS, terms, type FactId } from "@/lib/kfs"
+import { buildRecord, canonical, copyUrl, encodeCopy, sha256, type FactRecord } from "@/lib/record"
 import { cn, rupees } from "@/lib/utils"
 
 const GITHUB = "https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon"
+const T = terms(DEMO_LOAN)
 
 const up = {
   initial: { opacity: 0, y: 16 },
@@ -32,39 +35,26 @@ const SAID: Array<[string, Lang]> = [
 ]
 
 const FACT_EN: Record<FactId, [string, string]> = {
-  inHand: ["In her hand", `${rupees(LOAN.amount)} loan, minus a ${rupees(LOAN.processingFee)} fee taken at the start.`],
-  monthly: ["Every month", `${LOAN.months} instalments of the same amount.`],
-  total: ["Total she pays back", `${rupees(COST)} more than she receives: the real cost of the loan.`],
+  inHand: ["In her hand", `${rupees(T.amount)} loan, minus a ${rupees(T.processingFee)} fee taken at the start.`],
+  monthly: ["Every month", `${T.months} instalments of the same amount.`],
+  total: ["Total she pays back", `${rupees(T.cost)} more than she receives: the real cost of the loan (APR ${T.apr}%).`],
   lateFee: ["If she pays late", "Charged on every late instalment."],
-  earlyPayoff: ["Paying off early", "A 2% charge in the first 6 months, nothing after."],
-}
-
-function Star({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} style={style} aria-hidden="true">
-      <path d="M12 0c.7 6.4 4.9 10.8 12 12-7.1 1.2-11.3 5.6-12 12-.7-6.4-4.9-10.8-12-12C7.1 10.8 11.3 6.4 12 0z" fill="currentColor" />
-    </svg>
-  )
+  earlyPayoff: ["Paying off early", `A ${T.foreclosure.pct}% charge in the first ${T.foreclosure.withinMonths} months, nothing after.`],
 }
 
 async function sampleCopyUrl() {
   const now = Date.now()
-  const r: SealedRecord = {
-    v: 1,
-    loan: LOAN.id,
-    lender: LOAN.lender,
-    borrower: LOAN.borrower.name,
-    lang: "hi",
-    started: now - 6 * 60 * 1000,
-    sealed: now,
-    facts: [
-      { f: "inHand", ok: 1, n: 1, heard: "उनतीस हज़ार चार सौ", val: 29400, via: "voice" },
-      { f: "monthly", ok: 1, n: 1, heard: "अट्ठाईस सौ साठ", val: 2860, via: "voice" },
-      { f: "total", ok: 1, n: 2, heard: "चौंतीस हज़ार तीन सौ बीस", val: 34320, via: "voice" },
-      { f: "lateFee", ok: 1, n: 1, heard: "पांच सौ रुपये", val: 500, via: "voice" },
-      { f: "earlyPayoff", ok: 1, n: 1, heard: "हाँ, लगेगा", val: true, via: "voice" },
-    ],
+  const said: Record<FactId, [string, number | boolean, number]> = {
+    inHand: ["उनतीस हज़ार चार सौ", 29400, 1],
+    monthly: ["अट्ठाईस सौ साठ", 2860, 1],
+    total: ["चौंतीस हज़ार तीन सौ बीस", 34320, 2],
+    lateFee: ["पांच सौ रुपये", 500, 1],
+    earlyPayoff: ["हाँ, लगेगा", true, 1],
   }
+  const facts = Object.fromEntries(
+    FACTS.map((f) => [f, { fact: f, status: "passed", tries: said[f][2], attempts: [{ q: f, heard: said[f][0], value: said[f][1], ok: true, via: "voice", at: 0, ms: 2400 }] }]),
+  ) as unknown as Record<FactId, FactRecord>
+  const r = buildRecord("hi", now - 6 * 60 * 1000, facts, DEMO_LOAN, { voice: true, keepAudio: false }, now)
   return copyUrl(encodeCopy(r, await sha256(canonical(r))))
 }
 
@@ -87,13 +77,27 @@ export default function Landing() {
     return () => window.removeEventListener("beforeinstallprompt", on)
   }, [])
 
+  const sheets = React.useMemo(
+    () =>
+      FACTS.map((f) => ({
+        title: FACT_EN[f][0],
+        detail: headline(f, T),
+        content: (
+          <div className="grid size-full place-items-center px-2 text-center" style={{ background: FACT_TONE[f].bg, color: FACT_TONE[f].fg }}>
+            <span className="tabular text-[15px] font-semibold tracking-tight">{headline(f, T)}</span>
+          </div>
+        ),
+      })),
+    [],
+  )
+
   return (
     <div className="bg-paper text-forest">
       {/* ---------------- nav ---------------- */}
       <header className="sticky top-0 z-40 px-3 pt-3">
-        <div className="clay mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full pl-5 pr-2.5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full border border-line bg-cream/85 pl-5 pr-2.5 backdrop-blur-md">
           <Logo />
-          <nav className="hidden items-center gap-7 text-[14px] text-forest/70 md:flex">
+          <nav className="hidden items-center gap-7 text-[14px] text-forest/75 md:flex">
             <a href="#facts" className="hover:text-forest">
               The five facts
             </a>
@@ -114,48 +118,53 @@ export default function Landing() {
       </header>
 
       {/* ---------------- hero ---------------- */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 lg:grid-cols-[1.15fr_0.85fr] lg:pt-20">
-        <div>
-          <div className="mono text-[11px] text-forest/55">India Runs on Voice · Round 2</div>
-          <div className="relative mt-4 inline-block">
-            <Star className="absolute -left-6 top-2 size-5 text-rose" />
-            <h1 className="display text-[96px] font-semibold leading-[0.9] tracking-[-0.03em] sm:text-[132px]">samjha</h1>
-            <Star className="absolute -right-8 top-8 size-6 text-moss" />
-            <Star className="absolute bottom-1 right-10 size-3.5 text-teal" />
-          </div>
-          <div className="mt-3 text-[15px] text-forest/60">[ proof of understanding, in her own voice ]</div>
+      <section className="relative overflow-hidden">
+        <KolamField />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 lg:grid-cols-[1.15fr_0.85fr] lg:pt-20">
+          <div>
+            <Eyebrow en="India Runs on Voice · Round 2" />
+            <h1 className="display mt-4 text-[96px] font-semibold leading-[0.9] tracking-[-0.03em] sm:text-[132px]">samjha</h1>
+            <div className="mt-3 text-[15px] text-forest/72">
+              <span lang="hi">समझा</span> · proof of understanding, in her own voice
+            </div>
 
-          <p className="mt-9 max-w-xl text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[36px]">
-            A thumbprint proves you were there. <span className="text-teal">Samjha proves you understood.</span>
-          </p>
-          <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-forest/70">
-            Before a loan is signed, the borrower hears her RBI Key Facts Statement in her own language, then explains it back in her own words. Fixed rules check every answer. Only then is the record sealed, and she keeps a copy.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/app" className="clay-tone clay-press flex items-center gap-2 rounded-full bg-forest px-6 py-3.5 text-[15px] font-medium text-cream">
-              <Mic className="size-4" /> Try it with your voice
-            </Link>
-            <a href="#how" className="clay clay-press rounded-full px-6 py-3.5 text-[15px] font-medium">
-              How it works
-            </a>
+            <p className="mt-9 max-w-xl text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[36px]">
+              A thumbprint proves you were there. <span className="text-teal">Samjha proves you understood.</span>
+            </p>
+            <p lang="hi" className="mt-3 max-w-xl text-[19px] font-medium leading-snug text-forest/75">
+              अँगूठा बताता है कि आप वहाँ थीं। समझा बताता है कि आपने समझा।
+            </p>
+            <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-forest/78">
+              Before a loan is signed, the borrower hears her RBI Key Facts Statement in her own language, then explains it back in her own words. Fixed rules check every answer. Only then does it go on record, and she keeps a copy.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link to="/app" className="clay-tone clay-press flex items-center gap-2 rounded-full bg-forest px-6 py-3.5 text-[15px] font-medium text-cream">
+                <Mic className="size-4" /> Try it with your voice
+              </Link>
+              <a href="#how" className="clay clay-press rounded-full px-6 py-3.5 text-[15px] font-medium">
+                How it works
+              </a>
+            </div>
+            <div className="mt-6 text-[14px] text-forest/70">हिंदी · मराठी · தமிழ் · English &nbsp;·&nbsp; runs in Chrome, nothing to install</div>
           </div>
-          <div className="mt-6 text-[14px] text-forest/55">हिंदी · मराठी · தமிழ் · English &nbsp;·&nbsp; no keys, no server</div>
-        </div>
 
-        <div className="mx-auto hidden lg:block">
-          <PhoneFrame maxScale={0.74}>
-            <iframe title="Samjha live app" src="#/app?embed=1" allow="microphone; autoplay" className="size-full border-0" />
-          </PhoneFrame>
+          <div className="mx-auto hidden lg:block">
+            <PhoneFrame maxScale={0.74}>
+              <iframe title="Samjha live app" src="#/app?embed=1" allow="microphone; autoplay" className="size-full border-0" />
+            </PhoneFrame>
+          </div>
         </div>
       </section>
 
+      <ButiStrip />
+
       {/* ---------------- what she can say ---------------- */}
       <section>
-        <div className="mx-auto max-w-6xl px-5 py-12">
-          <div className="mono text-[11px] text-forest/55">She answers the way she talks · live output of our parser</div>
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <Eyebrow en="She answers the way she talks · live output of our parser" hi="जैसे वो बोलती हैं" />
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {SAID.map(([t, l]) => (
-              <div key={t} className="clay flex items-baseline justify-between rounded-2xl px-5 py-4">
+              <div key={t} className="card flex items-baseline justify-between rounded-2xl px-5 py-4">
                 <span className="text-[20px] font-medium">“{t}”</span>
                 <span className="mono text-[13px] text-teal">→ {rupees(pickAnswer(t, l) ?? 0)}</span>
               </div>
@@ -164,12 +173,12 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ---------------- the five facts ---------------- */}
-      <section id="facts" className="mx-auto grid max-w-6xl scroll-mt-20 gap-12 px-5 py-24 lg:grid-cols-[0.85fr_1.15fr]">
+      {/* ---------------- the problem ---------------- */}
+      <section id="problem" className="mx-auto grid max-w-6xl scroll-mt-20 items-center gap-10 px-5 py-20 lg:grid-cols-2">
         <motion.div {...up}>
-          <div className="mono text-[11px] text-forest/55">The problem</div>
+          <Eyebrow en="The problem" hi="समस्या" />
           <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">Every loan comes with a Key Facts Statement. Almost nobody reads it.</h2>
-          <p className="mt-5 text-[16px] leading-relaxed text-forest/70">
+          <p className="mt-5 text-[16px] leading-relaxed text-forest/75">
             Since October 2024 the RBI requires one for every retail and MSME loan, and a fee that isn't in it can't be charged. For a first-time borrower it's one more paper, explained in one rushed sentence, then thumbprinted.
           </p>
           <div className="mt-9 grid grid-cols-3 gap-3">
@@ -178,55 +187,79 @@ export default function Landing() {
               ["1", "thumbprint on a paper she can't read"],
               ["0", "proof that she understood it"],
             ].map(([n, l]) => (
-              <div key={n} className="clay rounded-2xl p-4">
-                <div className="display tabular text-[30px] font-semibold leading-none">{n}</div>
-                <div className="mt-2 text-[12px] leading-snug text-forest/60">{l}</div>
+              <div key={n} className="card rounded-2xl p-4">
+                <div className="tabular text-[30px] font-semibold leading-none tracking-tight">{n}</div>
+                <div className="mt-2 text-[12px] leading-snug text-forest/70">{l}</div>
               </div>
             ))}
           </div>
-          <div className="mt-4 text-[11px] text-forest/40">Borrower count: MFIN Micrometer, mid-2026, as reported.</div>
+          <div className="mt-4 text-[11px] text-forest/55">Borrower count: MFIN Micrometer, mid-2026, as reported.</div>
         </motion.div>
-
-        <div className="flex flex-col gap-2">
-          {FACTS.map((f, i) => {
-            const tone = FACT_TONE[f]
-            return (
-              <motion.div
-                key={f}
-                {...up}
-                transition={{ ...up.transition, delay: i * 0.06 }}
-                className={cn("rounded-[26px] px-6 py-5", clayFor(f))}
-                style={clayStyle(f)}
-              >
-                <div className="mono text-[11px]" style={{ color: tone.sub }}>
-                  0{i + 1} · {FACT_EN[f][0]}
-                </div>
-                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <span className="display tabular text-[40px] font-semibold leading-none">{headline(f)}</span>
-                  <span className="max-w-[17rem] text-[14px] leading-snug opacity-85">{FACT_EN[f][1]}</span>
-                </div>
-              </motion.div>
-            )
-          })}
+        <div>
+          <FrostedFolderLookbook
+            height="380px"
+            background="transparent"
+            tint="#839958"
+            deep="#17472f"
+            deeper="#0d2f1f"
+            ink="#f7f4d5"
+            paper="#fbf9e8"
+            title="Key Facts Statement"
+            subtitle={DEMO_LOAN.id}
+            line={`${DEMO_LOAN.borrower.name} · ${rupees(DEMO_LOAN.amount)}`}
+            footer="RBI format"
+            wordmark="KFS"
+            sheets={sheets}
+            openLabel="Open her loan file"
+            closeLabel="Close the file"
+          />
         </div>
       </section>
+
+      {/* ---------------- the five facts ---------------- */}
+      <section id="facts" className="mx-auto grid max-w-6xl scroll-mt-20 gap-12 px-5 pb-24 pt-6 lg:grid-cols-[0.85fr_1.15fr]">
+        <motion.div {...up}>
+          <Eyebrow en="The five facts" hi="पाँच बातें" />
+          <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">Five facts she says back before she signs.</h2>
+          <p className="mt-5 text-[16px] leading-relaxed text-forest/75">
+            What she gets, what she pays each month and in total, what paying late costs, and what paying early costs. Any loan works: the officer types or reads out its Key Facts Statement, and every sentence, in all four languages, is built from those numbers.
+          </p>
+        </motion.div>
+        <div className="flex flex-col gap-2">
+          {FACTS.map((f, i) => (
+            <motion.div key={f} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className="rounded-[26px] px-6 py-5" style={swatchStyle(f)}>
+              <div className="text-[13px] font-semibold" style={{ color: FACT_TONE[f].sub }}>
+                {FACT_EN[f][0]}
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <span className="display tabular text-[40px] font-semibold leading-none">{headline(f, T)}</span>
+                <span className="max-w-[17rem] text-[14px] leading-snug opacity-90">{FACT_EN[f][1]}</span>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      <ButiStrip />
 
       {/* ---------------- how it works ---------------- */}
       <section id="how" className="scroll-mt-20">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <motion.h2 {...up} className="display max-w-2xl text-[44px] font-semibold leading-[1.02] tracking-tight">
+          <Eyebrow en="How it works" hi="कैसे काम करता है" />
+          <motion.h2 {...up} className="mt-3 max-w-2xl text-[40px] font-semibold leading-[1.05] tracking-[-0.025em]">
             Five minutes, one phone, her own words.
           </motion.h2>
-          <div className="mt-14 grid gap-4 md:grid-cols-3">
+          <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {[
-              ["It explains, out loud", "The five facts from her Key Facts Statement, one at a time, in Hindi, Marathi, Tamil or English, each with a simple picture."],
-              ["She says it back", "Hold to talk, like a WhatsApp voice note. Wrong? It explains again, gently, and asks a fresh question. Up to three tries."],
-              ["Sealed, and hers", "All five said back: the record is sealed with SHA-256. She scans a QR and keeps a copy that replays in her language."],
+              ["She's asked first", "Samjha asks, in her language, before it listens. If she says no, she answers by tapping pictures instead."],
+              ["It explains, out loud", "The five facts from her Key Facts Statement, one at a time, each with a simple picture. Hands-free: it listens after it speaks."],
+              ["She says it back", "In her own words. Wrong? It explains again, gently, and asks a fresh question. Up to three tries, then the officer explains in person."],
+              ["On record, and hers", "All five said back: the record gets an integrity code, and she scans a QR to keep a copy that replays in her language."],
             ].map(([t, d], i) => (
-              <motion.div key={t} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="clay rounded-[28px] p-6">
-                <div className="mono text-[11px] text-forest/50">Step 0{i + 1}</div>
-                <h3 className="mt-2 text-[21px] font-semibold">{t}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-forest/70">{d}</p>
+              <motion.div key={t} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="card rounded-[28px] p-6">
+                <div className="mono text-[11px] text-forest/65">Step 0{i + 1}</div>
+                <h3 className="mt-2 text-[20px] font-semibold">{t}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-forest/75">{d}</p>
               </motion.div>
             ))}
           </div>
@@ -235,18 +268,19 @@ export default function Landing() {
 
       {/* ---------------- rules decide ---------------- */}
       <section className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="clay grid gap-12 rounded-[32px] p-8 sm:p-12 lg:grid-cols-2">
+        <div className="card grid gap-12 rounded-[32px] p-8 sm:p-12 lg:grid-cols-2">
           <motion.div {...up}>
-            <h2 className="display text-[40px] font-semibold leading-[1.02] tracking-tight">Voice listens. Rules decide.</h2>
-            <p className="mt-5 text-[15px] leading-relaxed text-forest/70">
-              Nothing about her money is left to a model's opinion. Speech becomes text, text becomes a number through a fixed grammar of Indian number words, and that number is checked against the regulator's own sheet.
+            <Eyebrow en="Voice listens. Rules decide." hi="आवाज़ सुनती है, नियम तय करते हैं" />
+            <h2 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.025em]">Nothing about her money is left to a model's opinion.</h2>
+            <p className="mt-5 text-[15px] leading-relaxed text-forest/75">
+              Speech becomes text, text becomes a number through a fixed grammar of Indian number words, and that number is checked against her own Key Facts Statement.
             </p>
             <ul className="mt-6 space-y-3 text-[15px] leading-relaxed">
               {[
-                "A mic that didn't hear her never counts as her not understanding.",
+                "A mic that didn't hear her never counts as her not understanding: a wrong-looking number is read back to her first.",
                 "“I didn't understand” means explain again, not a wrong answer.",
                 "Questions change every session, so nobody can coach her to recite.",
-                "If the mic fails twice, she can tap a picture instead.",
+                "If the mic fails, or she'd rather not speak, she taps a picture instead.",
               ].map((t) => (
                 <li key={t} className="flex gap-3">
                   <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-teal" />
@@ -254,6 +288,9 @@ export default function Landing() {
                 </li>
               ))}
             </ul>
+            <p className="mt-6 border-t border-line pt-4 text-[13px] leading-relaxed text-forest/70">
+              Where the audio goes: speech-to-text is Chrome's built-in recogniser, which sends her audio to Google's speech service. Everything after the text (the numbers, right or wrong, the record) happens on the phone. Samjha has no server and needs no API keys.
+            </p>
           </motion.div>
           <div className="flex flex-col justify-center gap-2.5">
             {[
@@ -262,8 +299,8 @@ export default function Landing() {
               ["Number grammar", "2 → part of the question · 500 + रुपये → her answer"],
               ["Checked against her KFS", "₹250 × 2 = ₹500  ✓"],
             ].map(([k, v], i) => (
-              <motion.div key={k} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="clay-well rounded-2xl px-5 py-4">
-                <div className="mono text-[10px] text-forest/50">{k}</div>
+              <motion.div key={k} {...up} transition={{ ...up.transition, delay: i * 0.08 }} className="rounded-2xl bg-forest/[0.045] px-5 py-4">
+                <div className="mono text-[10px] text-forest/65">{k}</div>
                 <div className={cn("mt-1 text-[16px]", i === 3 && "font-semibold text-teal")}>{v}</div>
               </motion.div>
             ))}
@@ -275,42 +312,47 @@ export default function Landing() {
       <section id="lenders" className="scroll-mt-20">
         <div className="mx-auto max-w-6xl px-5 py-24">
           <motion.div {...up} className="max-w-2xl">
-            <div className="mono text-[11px] text-forest/55">Why lenders adopt it</div>
+            <Eyebrow en="Why lenders adopt it" hi="लेंडर इसे क्यों अपनाएँ" />
             <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">The lender pays because it protects them. The borrower is protected as a side effect.</h2>
           </motion.div>
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              ["Compliance you can show", "KFS explained in her language, and her acceptance on record in her own voice."],
+              ["Compliance you can show", "KFS explained in her language, with her consent and her answers on record, in her own voice."],
               ["Fewer “I was never told”", "Fee disputes are settled by a record both sides heard."],
               ["Coaching shows up", "Every answer is timed. Instant, perfect answers across a branch stand out."],
-              ["About five minutes", "Five facts, one phone, at the moment of signing. No new hardware."],
+              ["Any KFS, read aloud", "The officer reads the Key Facts Statement out and the form fills itself, in Hindi, Marathi or English."],
+              ["About five minutes", "Five facts, one phone, at the moment of signing. No new hardware, nothing to install."],
+              ["Works when voice doesn't", "Brave, a blocked mic, a noisy branch, or a borrower who'd rather not speak: pictures and the officer take over."],
             ].map(([t, d], i) => (
-              <motion.div key={t} {...up} transition={{ ...up.transition, delay: i * 0.06 }} className="clay rounded-[24px] p-5">
+              <motion.div key={t} {...up} transition={{ ...up.transition, delay: i * 0.05 }} className="card rounded-[24px] p-5">
                 <h3 className="text-[17px] font-semibold">{t}</h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-forest/65">{d}</p>
+                <p className="mt-2 text-[14px] leading-relaxed text-forest/72">{d}</p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ---------------- impact ---------------- */}
+      {/* ---------------- pilot targets ---------------- */}
       <section>
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-24 lg:grid-cols-[1fr_1.4fr]">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[1fr_1.4fr]">
           <motion.div {...up}>
-            <div className="mono text-[11px] text-forest/55">How we'll know it works</div>
+            <Eyebrow en="Pilot targets" hi="लक्ष्य" />
             <h2 className="mt-3 text-[34px] font-semibold leading-[1.12] tracking-[-0.02em]">A pilot with 500 borrowers.</h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-forest/65">A few branches of one microfinance lender use Samjha; comparable branches don't.</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-forest/72">
+              A few branches of one lender use Samjha; comparable branches don't. These are the targets we'd hold ourselves to, not results yet.
+            </p>
           </motion.div>
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               ["80%", "can state their instalment, late fee and total 30 days after signing", "text-teal"],
-              ["½", "the complaints about charges nobody explained", "text-rose"],
+              ["½", "the complaints about charges nobody explained", "text-[#9a6a12]"],
               ["< 5 min", "per session, so branches keep using it", "text-moss"],
             ].map(([n, d, c]) => (
-              <motion.div key={n} {...up} className="clay rounded-[24px] p-5">
-                <div className={cn("display tabular text-[52px] font-semibold leading-none", c)}>{n}</div>
-                <p className="mt-3 text-[14px] leading-relaxed text-forest/65">{d}</p>
+              <motion.div key={n} {...up} className="card rounded-[24px] p-5">
+                <div className="mono text-[10px] text-forest/60">Target</div>
+                <div className={cn("tabular mt-1 whitespace-nowrap text-[clamp(34px,3.3vw,48px)] font-semibold leading-none tracking-tight", c)}>{n}</div>
+                <p className="mt-3 text-[14px] leading-relaxed text-forest/72">{d}</p>
               </motion.div>
             ))}
           </div>
@@ -319,32 +361,33 @@ export default function Landing() {
 
       {/* ---------------- get it ---------------- */}
       <section className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="clay-tone grid items-center gap-10 rounded-[36px] bg-forest p-8 text-cream sm:p-12 lg:grid-cols-[1.4fr_0.6fr]">
-          <div>
-            <h2 className="display text-[46px] font-semibold leading-[1] tracking-tight sm:text-[56px]">Hand her the phone.</h2>
-            <p className="mt-3 text-[16px] text-cream/70">Installable on Android: open it in Chrome and choose “Add to Home screen”.</p>
+        <div className="relative grid items-center gap-10 overflow-hidden rounded-[36px] bg-forest p-8 text-cream sm:p-12 lg:grid-cols-[1.4fr_0.6fr]">
+          <Stamp size={200} ink="#f7f4d5" className="pointer-events-none absolute -right-10 -top-12 rotate-[-12deg] opacity-[0.12]" />
+          <div className="relative">
+            <h2 className="text-[44px] font-semibold leading-[1] tracking-[-0.03em] sm:text-[54px]">Hand her the phone.</h2>
+            <p className="mt-3 text-[16px] text-cream/75">Installable on Android: open it in Chrome and choose “Add to Home screen”.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/app" className="clay clay-press rounded-full px-6 py-3.5 text-[15px] font-medium text-forest">
                 Open the app
               </Link>
               {install ? (
-                <button type="button" onClick={() => void install.prompt()} className="clay-tone clay-press rounded-full bg-forest px-6 py-3.5 text-[15px] font-medium">
+                <button type="button" onClick={() => void install.prompt()} className="rounded-full px-6 py-3.5 text-[15px] font-medium ring-1 ring-cream/30 hover:bg-cream/10">
                   Install
                 </button>
               ) : null}
               {sample ? (
-                <a href={sample} className="clay-tone clay-press rounded-full bg-forest px-6 py-3.5 text-[15px] font-medium">
+                <a href={sample} className="rounded-full px-6 py-3.5 text-[15px] font-medium ring-1 ring-cream/30 hover:bg-cream/10">
                   See a borrower's copy
                 </a>
               ) : null}
-              <a href={GITHUB} target="_blank" rel="noreferrer" className="clay-tone clay-press rounded-full bg-forest px-6 py-3.5 text-[15px] font-medium">
+              <a href={GITHUB} target="_blank" rel="noreferrer" className="rounded-full px-6 py-3.5 text-[15px] font-medium ring-1 ring-cream/30 hover:bg-cream/10">
                 Code
               </a>
             </div>
           </div>
-          <div className="mx-auto text-center">
-            <div className="clay rounded-3xl bg-white p-3">{qr ? <img src={qr} alt="QR code to open Samjha on a phone" className="size-40" /> : <div className="size-40" />}</div>
-            <div className="mt-3 text-[13px] text-cream/60">Scan to open on a phone</div>
+          <div className="relative mx-auto text-center">
+            <div className="rounded-3xl bg-white p-3">{qr ? <img src={qr} alt="QR code to open Samjha on a phone" className="size-40" /> : <div className="size-40" />}</div>
+            <div className="mt-3 text-[13px] text-cream/70">Scan to open on a phone</div>
           </div>
         </div>
       </section>

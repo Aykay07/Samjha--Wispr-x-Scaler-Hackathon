@@ -15,9 +15,12 @@
 
 /*
   One palette, five colours, one per Key Facts Statement fact:
-  dark green · moss · beige · rosy brown · midnight green.
-  Display type is rounded and friendly (Fredoka, Baloo for Indic scripts);
-  everything people read for meaning is set in plain Inter / Mukta / Hind Madurai.
+  dark green · moss · beige · rosy brown · midnight green, plus haldi for "needs attention".
+  One meaning per colour: rose is Samjha's voice and listening, moss is understood,
+  haldi is retry / needs the officer, teal is the action, forest is the ink.
+  The rounded display face (Fredoka, Baloo for Indic scripts) is for the wordmark, the stamp
+  and the big numbers she reads; everything else is plain Inter / Mukta / Hind Madurai.
+  Paper surfaces are flat; only things you can press are puffy clay.
 */
 @theme {
   --font-sans: "Inter Variable", "Mukta", "Hind Madurai", ui-sans-serif, system-ui, sans-serif;
@@ -30,6 +33,7 @@
   --color-moss: #839958;
   --color-rose: #d3968c;
   --color-teal: #105666;
+  --color-haldi: #d39b2c;
   --color-line: rgba(10, 51, 35, 0.14);
 
   /* shadcn-style semantic tokens (the critter footer reads these) */
@@ -55,10 +59,15 @@ body {
   .display { font-family: var(--font-display); letter-spacing: -0.01em; }
   .mono { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; }
   .tabular { font-variant-numeric: tabular-nums; }
-  /* ---------- clay: soft, puffy, pressable ----------
+  /* paper: flat, a hairline edge, the faintest lift */
+  .card {
+    background: var(--color-cream);
+    border: 1px solid var(--color-line);
+    box-shadow: 0 1px 2px rgba(10, 51, 35, 0.04), 0 10px 28px -22px rgba(10, 51, 35, 0.35);
+  }
+  /* ---------- clay: soft, puffy, pressable (buttons only) ----------
      A light from the top-left: a bright inner highlight, a soft inner shade bottom-right,
      and a gentle drop shadow tinted with the surface's own colour. */
-  .card,
   .clay {
     background: var(--color-cream);
     box-shadow:
@@ -95,7 +104,7 @@ body {
 }
 
 /* the frosted KFS folder sits on paper here, not on a dark table */
-.ffl-root .ffl-hint { color: rgba(10, 51, 35, 0.62); font-family: var(--font-mono); }
+.ffl-root .ffl-hint { color: rgba(10, 51, 35, 0.72); font-family: var(--font-mono); }
 .ffl-root .ffl-hint:hover { color: var(--color-forest); }
 .ffl-root .ffl-glow { display: none; }
 

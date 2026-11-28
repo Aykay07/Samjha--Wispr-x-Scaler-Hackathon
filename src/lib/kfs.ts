@@ -1,31 +1,88 @@
 /*
-  The sample Key Facts Statement. Since 1 Oct 2024 the RBI requires one for every retail
+  A borrower's Key Facts Statement. Since 1 Oct 2024 the RBI requires one for every retail
   and MSME loan, and a fee that isn't in it can't be charged. Samjha teaches from these
-  fields only; the lender doesn't get to choose what "understood" means.
+  fields only: the lender doesn't get to choose what "understood" means. Any loan works;
+  the officer types or dictates its numbers and everything she hears is generated from them.
 */
 
 export type FactId = "inHand" | "monthly" | "total" | "lateFee" | "earlyPayoff"
 export const FACTS: FactId[] = ["inHand", "monthly", "total", "lateFee", "earlyPayoff"]
 
-export const LOAN = {
+export type Loan = {
+  id: string
+  lender: string
+  product: string
+  borrower: { name: string; place: string }
+  officer: string
+  amount: number
+  processingFee: number
+  months: number
+  emi: number
+  lateFee: number
+  foreclosure: { pct: number; withinMonths: number }
+  grievance: string
+}
+
+export const DEMO_LOAN: Loan = {
   id: "DHR-2026-0417",
   lender: "Dhara Gramin Finance (demo)",
-  product: "Microfinance group loan",
+  // a fixed-rate shop loan: RBI bars prepayment penalties on microfinance and floating-rate loans,
+  // so a loan that carries an early-payoff charge can't honestly be labelled one
+  product: "Small business loan · fixed rate",
   borrower: { name: "Sunita Devi", place: "Barhaj, Deoria, Uttar Pradesh" },
   officer: "R. Yadav",
   amount: 30000,
   processingFee: 600,
-  inHand: 29400,
   months: 12,
   emi: 2860,
-  total: 34320,
-  apr: 29.6,
   lateFee: 250,
   foreclosure: { pct: 2, withinMonths: 6 },
   grievance: "1800-000-0000 (sample)",
-} as const
+}
 
-export const COST = LOAN.total - LOAN.inHand // ₹4,920: the real price of the loan
+/**
+  Annual percentage rate the way the KFS states it: the monthly internal rate of return of
+  "she receives the net amount, then pays the instalment every month", times twelve.
+*/
+export function apr(netReceived: number, emi: number, months: number): number {
+  if (netReceived <= 0 || emi <= 0 || months <= 0 || emi * months <= netReceived) return 0
+  const pv = (r: number) => (emi * (1 - Math.pow(1 + r, -months))) / r
+  let lo = 1e-9,
+    hi = 1
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2
+    if (pv(mid) > netReceived) lo = mid
+    else hi = mid
+  }
+  return Math.round(((lo + hi) / 2) * 12 * 1000) / 10
+}
+
+/** Everything she is taught, derived from the loan's own numbers. */
+export function terms(loan: Loan) {
+  const inHand = loan.amount - loan.processingFee
+  const total = loan.emi * loan.months
+  return { ...loan, inHand, total, cost: total - inHand, apr: apr(inHand, loan.emi, loan.months) }
+}
+export type Terms = ReturnType<typeof terms>
+
+/** Plain-language problems with a loan's numbers, or [] if it's teachable. */
+export function loanProblems(l: Loan): string[] {
+  const p: string[] = []
+  if (!(l.amount > 0)) p.push("Loan amount is missing")
+  if (l.processingFee < 0 || l.processingFee >= l.amount) p.push("Processing fee must be less than the loan amount")
+  if (!(Number.isInteger(l.months) && l.months >= 2 && l.months <= 120)) p.push("Months must be a whole number from 2 to 120")
+  if (!(l.emi > 0)) p.push("Instalment is missing")
+  else if (l.emi * l.months < l.amount - l.processingFee) p.push("The instalments add up to less than she receives: check the instalment")
+  if (!(l.lateFee > 0)) p.push("Late fee is missing")
+  if (!(l.foreclosure.pct >= 0 && l.foreclosure.pct <= 10)) p.push("Early payoff charge should be between 0% and 10%")
+  else if (l.foreclosure.pct > 0 && !(Number.isInteger(l.foreclosure.withinMonths) && l.foreclosure.withinMonths >= 1 && l.foreclosure.withinMonths < l.months))
+    p.push("The early payoff window must be shorter than the loan")
+  if (!l.borrower.name.trim()) p.push("Borrower's name is missing")
+  return p
+}
+
+/** "Sunita Devi" → "Sunita". Her copy and the voice use the first name only. */
+export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? ""
 
 export type FactKind = "number" | "yesno"
 export const KIND: Record<FactId, FactKind> = {

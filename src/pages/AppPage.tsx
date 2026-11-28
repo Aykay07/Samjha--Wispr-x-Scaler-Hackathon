@@ -79,7 +79,7 @@ export default function AppPage() {
           <Logo />
         </Link>
         <nav className="flex items-center gap-1 text-[14px]">
-          <Link to="/" className="rounded-full px-3 py-2 text-forest/65 hover:text-forest">
+          <Link to="/" className="rounded-full px-3 py-2 text-forest/75 hover:text-forest">
             Website
           </Link>
           <a href="https://github.com/anushka11p/Samjha--Wispr-x-Scaler-Hackathon" target="_blank" rel="noreferrer" className="clay clay-press rounded-full px-4 py-2 font-medium">
@@ -89,23 +89,25 @@ export default function AppPage() {
       </header>
       <main className="mx-auto flex max-w-[1320px] items-center justify-center gap-12 px-6 pb-6 pt-2">
         <aside className="hidden w-[290px] shrink-0 xl:block">
-          <div className="mono text-[11px] text-forest/55">Live prototype</div>
-          <h1 className="display mt-3 text-[36px] font-semibold leading-[1.05] tracking-tight">The borrower's phone, running for real.</h1>
+          <div className="mono text-[11px] text-forest/70">Live prototype</div>
+          <h1 className="mt-3 text-[34px] font-semibold leading-[1.05] tracking-[-0.025em]">The borrower's phone, running for real.</h1>
           <ol className="mt-7 space-y-4 text-[14px] leading-relaxed text-forest/75">
             {[
-              "Pick her language and hand the phone over.",
-              "Samjha explains five facts from her Key Facts Statement, out loud.",
-              "Hold the mic and answer in your own words: “ढाई सौ”, “two fifty”, “दोनशे पन्नास”.",
-              "Get one wrong on purpose and watch it re-explain.",
-              "All five right: the record is sealed and her copy is a QR.",
+              "Officer: type her Key Facts Statement, or hold the mic and read it out.",
+              "Pick her language and hand the phone over. She's asked before it listens.",
+              "Samjha explains the five facts out loud, then listens on its own after each question.",
+              "Answer in your own words: “ढाई सौ”, “two fifty”, “दोनशे पन्नास”. Get one wrong to see it re-explain.",
+              "All five right: the record gets an integrity code and her copy is a QR.",
             ].map((t, i) => (
               <li key={i} className="flex gap-3">
-                <span className="mono pt-0.5 text-[11px] text-forest/45">0{i + 1}</span>
+                <span className="mono pt-0.5 text-[11px] text-forest/60">0{i + 1}</span>
                 <span>{t}</span>
               </li>
             ))}
           </ol>
-          <p className="mt-7 border-t border-line pt-4 text-[12px] leading-relaxed text-forest/55">Best in Chrome. Allow the microphone when asked. No keys, no server: speech runs on the browser's own engines.</p>
+          <p className="mt-7 border-t border-line pt-4 text-[12px] leading-relaxed text-forest/70">
+            Best in Chrome; allow the microphone when asked. Chrome's recogniser sends the audio to Google's speech service to become text. Checking and the record happen on the phone: Samjha has no server and no API keys.
+          </p>
         </aside>
 
         <PhoneFrame reserve={96}>
@@ -113,12 +115,12 @@ export default function AppPage() {
         </PhoneFrame>
 
         <aside className="hidden w-[340px] shrink-0 lg:block">
-          <div className="mono text-[11px] text-forest/55">What the lender sees · live</div>
+          <div className="mono text-[11px] text-forest/70">What the lender sees · live</div>
           <div className="card mt-3 rounded-[28px] p-5">
             <OfficerSummary />
           </div>
-          <p className="mt-4 text-[12px] leading-relaxed text-forest/55">
-            Right or wrong is decided by fixed rules against the RBI Key Facts Statement, never by an AI. A mic that didn't hear her is never counted as her not understanding. The record is SHA-256 sealed; her copy travels inside the QR.
+          <p className="mt-4 text-[12px] leading-relaxed text-forest/70">
+            Right or wrong is decided by fixed rules against her Key Facts Statement, never by an AI. A mic that didn't hear her is never counted as her not understanding. The record carries a SHA-256 integrity code (in production the lender signs it on its server); her copy travels inside the QR.
           </p>
         </aside>
       </main>
