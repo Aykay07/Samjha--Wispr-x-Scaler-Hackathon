@@ -2,12 +2,10 @@
 #   docker compose up
 # then open http://localhost:8080 in Chrome and allow the microphone.
 # (localhost counts as a secure origin, so the browser lets the mic and speech work.)
-# Port 8080 busy? Run:  SAMJHA_PORT=9090 docker compose up
+# Port 8080 busy? Change the left number below, e.g. "9090:80".
 services:
   samjha:
     build: .
     ports:
-      - "${SAMJHA_PORT:-8080}:80"
-    environment:
-      SAMJHA_PORT: "${SAMJHA_PORT:-8080}"
+      - "8080:80"
     restart: unless-stopped

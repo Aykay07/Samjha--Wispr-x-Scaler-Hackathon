@@ -99,7 +99,7 @@ The language packs were reviewed for natural, spoken phrasing: Tamil is rewritte
 docker compose up
 ```
 
-That's all: no keys, no `.env`, no database. It builds the app and serves it on **http://localhost:8080**; open that in **Chrome** and allow the microphone (`localhost` counts as a secure origin, so the mic and speech work). The terminal prints the address once it's up. Port 8080 taken? `SAMJHA_PORT=9090 docker compose up`.
+That's all: no keys, no `.env`, no database. It builds the app and serves it on **http://localhost:8080**; open that in **Chrome** and allow the microphone (`localhost` counts as a secure origin, so the mic and speech work). The terminal prints the address once it's up. Port 8080 taken? Change `"8080:80"` in `docker-compose.yml` to, say, `"9090:80"`.
 
 `/` is the website, `/#/app` is the officer and borrower app, `/#/copy?d=…` is her copy. A GitHub Actions check runs `docker compose up` from a fresh clone on Intel and ARM Linux on every push.
 
